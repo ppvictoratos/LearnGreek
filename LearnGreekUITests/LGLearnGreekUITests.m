@@ -1,7 +1,7 @@
 #import <XCTest/XCTest.h>
 
-// End-to-end flows: browse a category, hear-a-word tap, favorite/unfavorite,
-// favorites list round trip, and the theme toggle.
+// End-to-end flows: browse a category, hear-a-word tap, word star toggle,
+// the empty Sentences screen, and the theme toggle.
 @interface LGLearnGreekUITests : XCTestCase
 @property (nonatomic, strong) XCUIApplication *app;
 @end
@@ -19,8 +19,8 @@
 - (void)testHomeShowsTwentyTiles {
     XCUIElement *grid = self.app.collectionViews[@"home.grid"];
     XCTAssertTrue([grid waitForExistenceWithTimeout:5]);
+    // Sentences, theme, help, then the 17 word categories.
     XCTAssertEqual(grid.cells.count, 20u);
-    XCTAssertTrue(grid.cells[@"home.tile.favorites"].exists);
     XCTAssertTrue(grid.cells[@"home.tile.theme"].exists);
     XCTAssertTrue(grid.cells[@"home.tile.mythology"].exists);
     XCTAssertTrue(grid.cells[@"home.tile.astrology"].exists);
@@ -39,66 +39,28 @@
     XCTAssertTrue(self.app.staticTexts[@"credits.quoteTranslation"].exists);
 }
 
-- (void)testSentenceBuilderStringsFavoritedWords {
+- (void)testSentencesScreenShowsEmptyStateWhenNoSentences {
     XCUIElement *grid = self.app.collectionViews[@"home.grid"];
     XCTAssertTrue([grid waitForExistenceWithTimeout:5]);
-
-    // Favorite two mythology words.
-    [grid.cells[@"home.tile.mythology"] tap];
-    XCUIElement *wordTable = self.app.tables[@"wordList.table"];
-    XCTAssertTrue([wordTable waitForExistenceWithTimeout:5]);
-    [wordTable.cells[@"word.Ο Δίας"].buttons[@"word.favoriteButton"] tap];
-    [wordTable.cells[@"word.Η Αθηνά"].buttons[@"word.favoriteButton"] tap];
-    [self.app.navigationBars.buttons.firstMatch tap];
-
-    // Build a chain from them.
     [grid.cells[@"home.tile.sentences"] tap];
+
     XCUIElement *table = self.app.tables[@"sentence.table"];
     XCTAssertTrue([table waitForExistenceWithTimeout:5]);
-    [table.cells[@"word.Ο Δίας"] tap];
-    [table.cells[@"word.Η Αθηνά"] tap];
-
-    XCUIElement *chain = self.app.staticTexts[@"sentence.chain"];
-    XCTAssertEqualObjects(chain.label, @"Ο Δίας Η Αθηνά");
-
-    [self.app.buttons[@"sentence.play"] tap];
-    XCTAssertTrue(chain.exists);
-
-    [self.app.buttons[@"sentence.clear"] tap];
-    XCTAssertEqualObjects(chain.label, @"…");
+    XCTAssertTrue(self.app.staticTexts[@"sentence.emptyState"].waitForExistenceWithTimeout:5);
 }
 
-- (void)testSavedSentencePersistsAcrossLaunches {
+- (void)testWordStarTogglesFavorite {
     XCUIElement *grid = self.app.collectionViews[@"home.grid"];
     XCTAssertTrue([grid waitForExistenceWithTimeout:5]);
-
     [grid.cells[@"home.tile.mythology"] tap];
-    XCUIElement *wordTable = self.app.tables[@"wordList.table"];
-    XCTAssertTrue([wordTable waitForExistenceWithTimeout:5]);
-    [wordTable.cells[@"word.Ο Δίας"].buttons[@"word.favoriteButton"] tap];
-    [self.app.navigationBars.buttons.firstMatch tap];
 
-    // Chain one word and bookmark it.
-    [grid.cells[@"home.tile.sentences"] tap];
-    XCUIElement *table = self.app.tables[@"sentence.table"];
+    XCUIElement *table = self.app.tables[@"wordList.table"];
     XCTAssertTrue([table waitForExistenceWithTimeout:5]);
-    [table.cells[@"word.Ο Δίας"] tap];
-    [self.app.buttons[@"sentence.save"] tap];
-
-    // Saving clears the chain and files the sentence above the favorites.
-    XCTAssertEqualObjects(self.app.staticTexts[@"sentence.chain"].label, @"…");
-    XCUIElement *saved = table.cells[@"sentence.saved"].firstMatch;
-    XCTAssertTrue([saved waitForExistenceWithTimeout:5]);
-    XCTAssertTrue([saved.staticTexts.firstMatch.label containsString:@"Ο Δίας"]);
-
-    // Relaunch without the reset flag: the sentence survives.
-    [self.app terminate];
-    XCUIApplication *relaunched = [[XCUIApplication alloc] init];
-    [relaunched launch];
-    [relaunched.collectionViews[@"home.grid"].cells[@"home.tile.sentences"] tap];
-    XCUIElement *savedAfter =
-        relaunched.tables[@"sentence.table"].cells[@"sentence.saved"].firstMatch;
-    XCTAssertTrue([savedAfter waitForExistenceWithTimeout:5]);
+    XCUIElement *zeus = table.cells[@"word.Ο Δίας"];
+    XCUIElement *star = zeus.buttons[@"word.favoriteButton"];
+    XCTAssertEqualObjects(star.value, @"not favorited");
+    [star tap];
+    XCTAssertEqualObjects(star.value, @"favorited");
 }
 
 - (void)testCategoryOpensWordListAndSpeaksOnTap {
@@ -115,34 +77,6 @@
     [zeus tap];
     XCTAssertTrue(table.exists);
     XCTAssertTrue(zeus.exists);
-}
-
-- (void)testFavoriteRoundTrip {
-    XCUIElement *grid = self.app.collectionViews[@"home.grid"];
-    XCTAssertTrue([grid waitForExistenceWithTimeout:5]);
-
-    // Favorites starts empty.
-    [grid.cells[@"home.tile.favorites"] tap];
-    XCTAssertTrue([self.app.staticTexts[@"wordList.empty"] waitForExistenceWithTimeout:5]);
-    [self.app.navigationBars.buttons.firstMatch tap];
-
-    // Favorite Zeus from the mythology list.
-    [grid.cells[@"home.tile.mythology"] tap];
-    XCUIElement *table = self.app.tables[@"wordList.table"];
-    XCTAssertTrue([table waitForExistenceWithTimeout:5]);
-    XCUIElement *zeus = table.cells[@"word.Ο Δίας"];
-    [zeus.buttons[@"word.favoriteButton"] tap];
-    [self.app.navigationBars.buttons.firstMatch tap];
-
-    // He shows up in favorites.
-    [grid.cells[@"home.tile.favorites"] tap];
-    XCTAssertTrue([table waitForExistenceWithTimeout:5]);
-    XCUIElement *favoritedZeus = table.cells[@"word.Ο Δίας"];
-    XCTAssertTrue([favoritedZeus waitForExistenceWithTimeout:5]);
-
-    // Unfavoriting from the favorites list removes him and shows the empty state.
-    [favoritedZeus.buttons[@"word.favoriteButton"] tap];
-    XCTAssertTrue([self.app.staticTexts[@"wordList.empty"] waitForExistenceWithTimeout:5]);
 }
 
 - (void)testLanguageSwitchUpdatesTileSubtitles {

@@ -2,9 +2,9 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-/// String favorited words into a chain, hear it spoken, and save the ones
-/// worth practicing. Saved sentences persist and can be replayed or swiped
-/// away. (No grammar engine yet; that's the next chapter.)
+/// Full-height, scrolling list of saved sentences. Tap to hear one, swipe
+/// right to edit or send it to the home screen, swipe left to delete. New
+/// sentences come from the Translate button.
 @interface LGSentenceBuilderViewController : UIViewController
 
 @end

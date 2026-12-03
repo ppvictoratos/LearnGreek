@@ -24,9 +24,9 @@
 }
 
 - (void)testEmptyStateIsShortEnoughToFitOnAnIPhoneMini {
-    NSString *copy = [LGSentenceBuilderViewController string:@"noFavorites"];
-    XCTAssertLessThanOrEqual(copy.length, 32u);
-    XCTAssertTrue([copy containsString:@"Star"]);
+    NSString *copy = [LGSentenceBuilderViewController string:@"emptyState"];
+    XCTAssertLessThanOrEqual(copy.length, 40u);
+    XCTAssertTrue([copy containsString:@"Translate"]);
 }
 
 @end

@@ -4,6 +4,7 @@
 #import "LGThemeManager.h"
 #import "LGDataStore.h"
 #import "LGSentence.h"
+#import "LearnGreek-Swift.h"
 
 @interface LGTranslateModalViewController () <UITextFieldDelegate>
 @property (nonatomic, strong) UITextField *inputField;
@@ -13,6 +14,7 @@
 @property (nonatomic, strong) UIButton *playButton;
 @property (nonatomic, strong) UIButton *saveButton;
 @property (nonatomic, copy) NSString *translatedText;
+@property (nonatomic, strong) id appleTranslator; // LGAppleTranslator on iOS 18+
 @end
 
 @implementation LGTranslateModalViewController
@@ -28,6 +30,12 @@
                                                       action:@selector(dismiss)];
 
     [self buildLayout];
+
+    if (@available(iOS 18.0, *)) {
+        LGAppleTranslator *translator = [[LGAppleTranslator alloc] init];
+        [translator attachToViewController:self];
+        self.appleTranslator = translator;
+    }
 }
 
 - (void)buildLayout {
@@ -107,13 +115,12 @@
     [self.spinner startAnimating];
     self.translateButton.enabled = NO;
 
-    [[LGTranslationService sharedService] translatePhrase:phrase
-                                               completion:^(NSString *translation, NSError *error) {
+    void (^finish)(NSString *, NSError *) = ^(NSString *translation, NSError *error) {
         [self.spinner stopAnimating];
         self.translateButton.enabled = YES;
 
         if (error || !translation) {
-            self.resultLabel.text = @"Couldn't translate — check your connection.";
+            self.resultLabel.text = @"Couldn't translate. If Greek is still downloading, try again in a moment.";
             self.resultLabel.textColor = [UIColor systemRedColor];
             return;
         }
@@ -123,7 +130,16 @@
         self.resultLabel.textColor = [LGThemeManager sharedManager].primaryTextColor;
         self.playButton.hidden = NO;
         self.saveButton.hidden = NO;
-    }];
+    };
+
+    if (@available(iOS 18.0, *)) {
+        [(LGAppleTranslator *)self.appleTranslator translatePhrase:phrase
+                                                        completion:^(NSString *translation, NSError *error) {
+            finish(translation, error);
+        }];
+    } else {
+        [[LGTranslationService sharedService] translatePhrase:phrase completion:finish];
+    }
 }
 
 - (void)playResult {
