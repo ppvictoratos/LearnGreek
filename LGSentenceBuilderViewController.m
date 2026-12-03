@@ -9,6 +9,7 @@
 #import "LGSentenceEditModalViewController.h"
 #import "LGTranslateModalViewController.h"
 #import "LGFavoritesViewController.h"
+#import "LGFlushAnimator.h"
 #import <AVFoundation/AVFoundation.h>
 
 
@@ -195,9 +196,12 @@ static NSString *const LGSavedSentenceCellID = @"LGSavedSentenceCell";
     [alert addAction:[UIAlertAction actionWithTitle:[[self class] string:@"flushButton"]
                                               style:UIAlertActionStyleDestructive
                                             handler:^(UIAlertAction *action) {
+        // Snapshot first: this is what gets flushed away.
+        UIView *stage = self.navigationController.view ?: self.view;
+        UIView *snapshot = [stage snapshotViewAfterScreenUpdates:NO];
         [LGDataStore.sharedStore deleteAllSentences];
         [self reloadData];
-        [self playFlushFeedback];
+        [self playFlushFeedbackWithSnapshot:snapshot];
     }]];
     [self presentViewController:alert animated:YES completion:nil];
 }
@@ -234,7 +238,7 @@ static NSString *const LGSavedSentenceCellID = @"LGSavedSentenceCell";
     return YES;
 }
 
-- (void)playFlushFeedback {
+- (void)playFlushFeedbackWithSnapshot:(UIView *)snapshot {
     NSURL *soundURL = [[NSBundle mainBundle] URLForResource:@"flush" withExtension:@"wav"];
     if (soundURL && [self outputIsBuiltIn]) {
         [[AVAudioSession sharedInstance] setCategory:AVAudioSessionCategoryAmbient error:nil];
@@ -242,36 +246,9 @@ static NSString *const LGSavedSentenceCellID = @"LGSavedSentenceCell";
         self.flushPlayer.volume = 0.35;
         [self.flushPlayer play];
     }
-
-    UIImageView *toilet = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"toilet.fill"]];
-    toilet.accessibilityIdentifier = @"sentenceBuilder.flushAnimation";
-    toilet.tintColor = LGThemeManager.sharedManager.accentColor;
-    toilet.contentMode = UIViewContentModeScaleAspectFit;
-    toilet.frame = CGRectMake(0, 0, 120, 120);
-    toilet.center = CGPointMake(CGRectGetMidX(self.view.bounds), CGRectGetMidY(self.view.bounds));
-    toilet.alpha = 0;
-    [self.view addSubview:toilet];
-
-    [UIView animateWithDuration:0.2 animations:^{
-        toilet.alpha = 1;
-    }];
-    [UIView animateKeyframesWithDuration:1.6 delay:0 options:0 animations:^{
-        [UIView addKeyframeWithRelativeStartTime:0.0 relativeDuration:0.25 animations:^{
-            toilet.transform = CGAffineTransformMakeRotation(-0.25);
-        }];
-        [UIView addKeyframeWithRelativeStartTime:0.25 relativeDuration:0.25 animations:^{
-            toilet.transform = CGAffineTransformMakeRotation(0.25);
-        }];
-        [UIView addKeyframeWithRelativeStartTime:0.5 relativeDuration:0.2 animations:^{
-            toilet.transform = CGAffineTransformMakeRotation(-0.12);
-        }];
-        [UIView addKeyframeWithRelativeStartTime:0.7 relativeDuration:0.3 animations:^{
-            toilet.alpha = 0;
-            toilet.transform = CGAffineTransformMakeTranslation(0, 60);
-        }];
-    } completion:^(BOOL finished) {
-        [toilet removeFromSuperview];
-    }];
+    // Take over the whole screen, nav bar included.
+    UIView *stage = self.navigationController.view ?: self.view;
+    [LGFlushAnimator flushInView:stage snapshot:snapshot completion:nil];
 }
 
 - (void)applyTheme {
