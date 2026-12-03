@@ -1,5 +1,6 @@
 #import "LGHomeViewController.h"
-#import "LGCategoryCell.h"
+#import "LGTranslateViewController.h"
+#import "LearnGreek-Swift.h"
 #import "LGCategory.h"
 #import "LGDataStore.h"
 #import "LGLanguageManager.h"
@@ -12,17 +13,13 @@
 #import "LGSpeechService.h"
 #import <objc/runtime.h>
 
-// Grid layout: 2 columns. Sentences, theme toggle, and Help lead the grid,
-// followed by the word categories.
-static const NSInteger LGTileSentences = 0;
-static const NSInteger LGTileThemeToggle = 1;
-static const NSInteger LGTileHelp = 2;
-static const NSInteger LGFixedTileCount = 3;
-static const NSInteger LGGridColumns = 2;
-static const CGFloat LGGridSpacing = 10;
 
-@interface LGHomeViewController () <UICollectionViewDataSource, UICollectionViewDelegateFlowLayout>
+@interface LGHomeViewController () <UICollectionViewDataSource, UICollectionViewDelegate>
 @property (nonatomic, strong) UICollectionView *collectionView;
+@property (nonatomic, copy) NSArray<LGHomeSection *> *sections;
+@property (nonatomic, copy) NSDictionary<NSString *, LGCategory *> *categoriesByID;
+/// Selection is ignored until this time: holding a card speaks its name and must not also open it.
+@property (nonatomic, assign) CFTimeInterval selectionSuppressedUntil;
 @property (nonatomic, strong) UIView *homeScreenSentencesContainer;
 @property (nonatomic, strong) NSLayoutConstraint *homeScreenSentencesHeightConstraint;
 @end
@@ -60,26 +57,22 @@ static const CGFloat LGGridSpacing = 10;
         self.homeScreenSentencesHeightConstraint,
     ]];
 
-    UICollectionViewFlowLayout *layout = [[UICollectionViewFlowLayout alloc] init];
-    layout.minimumInteritemSpacing = LGGridSpacing;
-    layout.minimumLineSpacing = LGGridSpacing;
-    layout.sectionInset = UIEdgeInsetsMake(LGGridSpacing, LGGridSpacing, LGGridSpacing, LGGridSpacing);
-
+    [self rebuildSections];
     self.collectionView = [[UICollectionView alloc] initWithFrame:CGRectZero
-                                             collectionViewLayout:layout];
+                                             collectionViewLayout:[LGHomeLayout make]];
     self.collectionView.dataSource = self;
     self.collectionView.delegate = self;
     self.collectionView.alwaysBounceVertical = YES;
+    self.collectionView.backgroundColor = [UIColor clearColor];
+    self.collectionView.showsVerticalScrollIndicator = NO;
     self.collectionView.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
     self.collectionView.accessibilityIdentifier = @"home.grid";
-    [self.collectionView registerClass:[LGCategoryCell class]
-            forCellWithReuseIdentifier:[LGCategoryCell reuseIdentifier]];
+    [self.collectionView registerClass:[LGMarbleCardCell class]
+            forCellWithReuseIdentifier:[LGMarbleCardCell reuseID]];
+    [self.collectionView registerClass:[LGChapterHeaderView class]
+            forSupplementaryViewOfKind:[LGHomeLayout headerKind]
+                   withReuseIdentifier:@"LGChapterHeader"];
 
-    // Hold a tile to hear its Greek name.
-    UILongPressGestureRecognizer *nameHold =
-        [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(tileHeld:)];
-    nameHold.minimumPressDuration = 0.4;
-    [self.collectionView addGestureRecognizer:nameHold];
 
     self.collectionView.translatesAutoresizingMaskIntoConstraints = NO;
     [self.view addSubview:self.collectionView];
@@ -90,13 +83,14 @@ static const CGFloat LGGridSpacing = 10;
         [self.collectionView.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor],
     ]];
 
-    UIBarButtonItem *languageButton =
-        [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"globe"]
+    // Theme and language live inside Help, so the bar is just the title and ?.
+    UIBarButtonItem *helpButton =
+        [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"questionmark.circle"]
                                          style:UIBarButtonItemStylePlain
                                         target:self
-                                        action:@selector(languageButtonTapped)];
-    languageButton.accessibilityIdentifier = @"home.languageButton";
-    self.navigationItem.rightBarButtonItem = languageButton;
+                                        action:@selector(helpButtonTapped)];
+    helpButton.accessibilityIdentifier = @"home.helpButton";
+    self.navigationItem.rightBarButtonItem = helpButton;
 
     [self applyTheme];
     [self populateHomeScreenSentences];
@@ -125,32 +119,14 @@ static const CGFloat LGGridSpacing = 10;
     [self.collectionView reloadData];
 }
 
-- (void)languageButtonTapped {
-    UIAlertController *sheet =
-        [UIAlertController alertControllerWithTitle:@"Base language"
-                                            message:nil
-                                     preferredStyle:UIAlertControllerStyleActionSheet];
-    for (NSString *code in LGLanguageManager.supportedLanguageCodes) {
-        NSString *name = [LGLanguageManager displayNameForLanguageCode:code];
-        BOOL current = [LGLanguageManager.sharedManager.languageCode isEqualToString:code];
-        NSString *title = current ? [NSString stringWithFormat:@"%@ ✓", name] : name;
-        [sheet addAction:[UIAlertAction actionWithTitle:title
-                                                  style:UIAlertActionStyleDefault
-                                                handler:^(UIAlertAction *action) {
-            [LGLanguageManager.sharedManager setLanguageCode:code];
-        }]];
-    }
-    [sheet addAction:[UIAlertAction actionWithTitle:@"Cancel"
-                                              style:UIAlertActionStyleCancel
-                                            handler:nil]];
-    sheet.popoverPresentationController.barButtonItem = self.navigationItem.rightBarButtonItem;
-    [self presentViewController:sheet animated:YES completion:nil];
+- (void)helpButtonTapped {
+    [self.navigationController pushViewController:[[LGInfoViewController alloc] init] animated:YES];
 }
 
 - (void)applyTheme {
     LGThemeManager *theme = LGThemeManager.sharedManager;
     self.view.backgroundColor = theme.backgroundColor;
-    self.collectionView.backgroundColor = theme.backgroundColor;
+    self.collectionView.backgroundColor = [UIColor clearColor];
     if (self.navigationController) {
         [theme applyToNavigationController:self.navigationController];
     }
@@ -205,8 +181,6 @@ static const CGFloat LGGridSpacing = 10;
     NSLog(@"[LGHomeViewController] Creating tile for sentence: %@", sentence.text);
 
     LGThemeManager *theme = LGThemeManager.sharedManager;
-    UIColor *foreground = theme.style == LGThemeStyleLight ? [UIColor whiteColor] : theme.accentColor;
-
     // Container button, styled to match the category grid tiles.
     UIView *tileButton = [[UIView alloc] init];
     tileButton.translatesAutoresizingMaskIntoConstraints = NO;
@@ -243,7 +217,7 @@ static const CGFloat LGGridSpacing = 10;
     UIImageView *iconView = [[UIImageView alloc] init];
     iconView.translatesAutoresizingMaskIntoConstraints = NO;
     iconView.contentMode = UIViewContentModeScaleAspectFit;
-    iconView.tintColor = foreground;
+    iconView.tintColor = theme.accentColor;
     if (sentence.iconSymbolName && sentence.iconSymbolName.length > 0) {
         iconView.image = [UIImage systemImageNamed:sentence.iconSymbolName];
     }
@@ -254,7 +228,7 @@ static const CGFloat LGGridSpacing = 10;
     UILabel *nameLabel = [[UILabel alloc] init];
     nameLabel.text = sentence.text;
     nameLabel.font = [theme fontOfSize:12 weight:UIFontWeightSemibold];
-    nameLabel.textColor = foreground;
+    nameLabel.textColor = theme.primaryTextColor;
     nameLabel.numberOfLines = 2;
     [contentStack addArrangedSubview:nameLabel];
 
@@ -305,123 +279,135 @@ static const CGFloat LGGridSpacing = 10;
     [self presentViewController:detail animated:YES completion:nil];
 }
 
-#pragma mark - Speaking tile names
+#pragma mark - Model
 
-/// The Greek name shown on a tile, which is also what is spoken when it is held.
-- (NSString *)spokenNameForTileAtIndex:(NSInteger)index {
-    if (index == LGTileThemeToggle) return @"Θέμα";
-    if (index == LGTileSentences) return @"Προτάσεις";
-    if (index == LGTileHelp) return @"Βοήθεια";
-    NSInteger categoryIndex = index - LGFixedTileCount;
-    NSArray<LGCategory *> *categories = LGDataStore.sharedStore.categories;
-    if (categoryIndex < 0 || categoryIndex >= (NSInteger)categories.count) return nil;
-    return categories[(NSUInteger)categoryIndex].nameGreek;
+- (void)rebuildSections {
+    NSMutableDictionary<NSString *, LGCategory *> *byID = [NSMutableDictionary dictionary];
+    NSMutableArray<NSString *> *ids = [NSMutableArray array];
+    for (LGCategory *category in LGDataStore.sharedStore.categories) {
+        byID[category.categoryID] = category;
+        [ids addObject:category.categoryID];
+    }
+    self.categoriesByID = byID;
+    self.sections = [LGHomeModel sectionsForCategoryIDs:ids
+                                    symbolForCategoryID:^NSString *(NSString *categoryID) {
+                                        return byID[categoryID].symbolName;
+                                    }
+                                titleGreekForCategoryID:^NSString *(NSString *categoryID) {
+                                    return byID[categoryID].nameGreek;
+                                }];
 }
 
-- (void)tileHeld:(UILongPressGestureRecognizer *)gesture {
-    if (gesture.state != UIGestureRecognizerStateBegan) return;
-    NSIndexPath *indexPath = [self.collectionView indexPathForItemAtPoint:
-                              [gesture locationInView:self.collectionView]];
-    if (!indexPath) return;
-    NSString *name = [self spokenNameForTileAtIndex:indexPath.item];
-    if (name.length > 0) {
-        [LGSpeechService.sharedService speakText:name];
-    }
+- (LGHomeItem *)itemAtIndexPath:(NSIndexPath *)indexPath {
+    if (indexPath.section < 0 || indexPath.section >= (NSInteger)self.sections.count) return nil;
+    NSArray<LGHomeItem *> *items = self.sections[(NSUInteger)indexPath.section].items;
+    if (indexPath.item < 0 || indexPath.item >= (NSInteger)items.count) return nil;
+    return items[(NSUInteger)indexPath.item];
+}
+
+#pragma mark - Speaking tile names
+
+/// The Greek name shown on a card, which is also what is spoken when it is held.
+- (NSString *)spokenNameForItemAtIndexPath:(NSIndexPath *)indexPath {
+    return [self itemAtIndexPath:indexPath].titleGreek;
 }
 
 #pragma mark - UICollectionViewDataSource
 
+- (NSInteger)numberOfSectionsInCollectionView:(UICollectionView *)collectionView {
+    return (NSInteger)self.sections.count;
+}
+
 - (NSInteger)collectionView:(UICollectionView *)collectionView
      numberOfItemsInSection:(NSInteger)section {
-    return LGFixedTileCount + (NSInteger)LGDataStore.sharedStore.categories.count;
-}
-
-+ (NSDictionary<NSString *, NSDictionary<NSString *, NSString *> *> *)localizedTileStrings {
-    return @{
-        @"help" : @{ @"en" : @"Help", @"es" : @"Ayuda", @"it" : @"Aiuto",
-                     @"fr" : @"Aide", @"yue" : @"幫助" },
-        @"sentences" : @{ @"en" : @"Sentences", @"es" : @"Frases", @"it" : @"Frasi",
-                          @"fr" : @"Phrases", @"yue" : @"句子" },
-    };
-}
-
-+ (NSString *)tileString:(NSString *)key {
-    NSString *language = LGLanguageManager.sharedManager.languageCode;
-    NSDictionary *entry = [self localizedTileStrings][key];
-    return entry[language] ?: entry[@"en"];
+    return (NSInteger)self.sections[(NSUInteger)section].items.count;
 }
 
 - (UICollectionViewCell *)collectionView:(UICollectionView *)collectionView
                   cellForItemAtIndexPath:(NSIndexPath *)indexPath {
-    LGCategoryCell *cell = [collectionView
-        dequeueReusableCellWithReuseIdentifier:[LGCategoryCell reuseIdentifier]
-                                  forIndexPath:indexPath];
-
+    LGMarbleCardCell *cell = [collectionView dequeueReusableCellWithReuseIdentifier:[LGMarbleCardCell reuseID]
+                                                                       forIndexPath:indexPath];
+    LGHomeItem *item = [self itemAtIndexPath:indexPath];
+    LGHomeSection *section = self.sections[(NSUInteger)indexPath.section];
     NSString *language = LGLanguageManager.sharedManager.languageCode;
-    if (indexPath.item == LGTileThemeToggle) {
-        // The tile names the mode you are in, not the one you'd switch to.
-        BOOL isDark = LGThemeManager.sharedManager.style == LGThemeStyleDark;
-        [cell configureWithSymbolName:@"circle.lefthalf.filled"
-                           titleGreek:@"Θέμα"
-                             subtitle:(isDark ? @"Dark mode" : @"Light mode")];
-        cell.accessibilityIdentifier = @"home.tile.theme";
-    } else if (indexPath.item == LGTileSentences) {
-        [cell configureWithSymbolName:@"wand.and.stars"
-                           titleGreek:@"Προτάσεις"
-                             subtitle:[[self class] tileString:@"sentences"]];
-        cell.accessibilityIdentifier = @"home.tile.sentences";
-    } else if (indexPath.item == LGTileHelp) {
-        [cell configureWithSymbolName:@"questionmark.circle.fill"
-                           titleGreek:@"Βοήθεια"
-                             subtitle:[[self class] tileString:@"help"]];
-        cell.accessibilityIdentifier = @"home.tile.help";
-    } else {
-        LGCategory *category =
-            LGDataStore.sharedStore.categories[(NSUInteger)(indexPath.item - LGFixedTileCount)];
-        [cell configureWithSymbolName:category.symbolName
-                           titleGreek:category.nameGreek
-                             subtitle:[category nameForLanguage:language]];
-        cell.accessibilityIdentifier =
-            [NSString stringWithFormat:@"home.tile.%@", category.categoryID];
+
+    NSString *subtitle = section.isHero
+        ? [item subtitleForLanguage:language]
+        : [self.categoriesByID[item.categoryID] nameForLanguage:language];
+    [cell configureWithSymbolName:item.symbolName
+                       titleGreek:item.titleGreek
+                         subtitle:subtitle
+                             hero:section.isHero
+                             seed:indexPath.section * 10 + indexPath.item];
+
+    switch (item.kind) {
+        case LGHomeItemKindSentences: cell.accessibilityIdentifier = @"home.tile.sentences"; break;
+        case LGHomeItemKindTranslate: cell.accessibilityIdentifier = @"home.tile.translate"; break;
+        case LGHomeItemKindAlphabet: cell.accessibilityIdentifier = @"home.tile.alphabet"; break;
+        case LGHomeItemKindCategory:
+            cell.accessibilityIdentifier = [NSString stringWithFormat:@"home.tile.%@", item.categoryID];
+            break;
     }
+
+    // Hold a card to hear its Greek name.
+    NSString *spoken = item.titleGreek;
+    __weak typeof(self) weakSelf = self;
+    cell.onHold = ^{
+        weakSelf.selectionSuppressedUntil = CFAbsoluteTimeGetCurrent() + 3600; // until the finger lifts
+        [LGSpeechService.sharedService speakText:spoken];
+    };
+    cell.onHoldEnded = ^{
+        // The lift that ends a hold would register as a tap; swallow it.
+        weakSelf.selectionSuppressedUntil = CFAbsoluteTimeGetCurrent() + 0.4;
+    };
     return cell;
 }
 
-#pragma mark - UICollectionViewDelegateFlowLayout
+- (UICollectionReusableView *)collectionView:(UICollectionView *)collectionView
+           viewForSupplementaryElementOfKind:(NSString *)kind
+                                 atIndexPath:(NSIndexPath *)indexPath {
+    LGChapterHeaderView *header =
+        [collectionView dequeueReusableSupplementaryViewOfKind:kind
+                                           withReuseIdentifier:@"LGChapterHeader"
+                                                  forIndexPath:indexPath];
+    LGHomeSection *section = self.sections[(NSUInteger)indexPath.section];
+    NSString *language = LGLanguageManager.sharedManager.languageCode;
+    [header configureWithTitleGreek:section.titleGreek ?: @""
+                           subtitle:[section subtitleForLanguage:language]];
+    header.accessibilityIdentifier = [NSString stringWithFormat:@"home.chapter.%ld", (long)indexPath.section];
+    return header;
+}
 
-- (CGSize)collectionView:(UICollectionView *)collectionView
-                    layout:(UICollectionViewLayout *)collectionViewLayout
-    sizeForItemAtIndexPath:(NSIndexPath *)indexPath {
-    NSInteger items = [self collectionView:collectionView numberOfItemsInSection:0];
-    NSInteger rows = (items + LGGridColumns - 1) / LGGridColumns;
-    CGFloat width = (collectionView.bounds.size.width - LGGridSpacing * (LGGridColumns + 1)) / LGGridColumns;
-    CGFloat visibleHeight = collectionView.bounds.size.height - self.view.safeAreaInsets.bottom;
-    CGFloat height = (visibleHeight - LGGridSpacing * (rows + 1)) / rows;
-    return CGSizeMake(floor(width), floor(MAX(height, 52)));
+#pragma mark - UICollectionViewDelegate
+
+- (BOOL)collectionView:(UICollectionView *)collectionView
+    shouldSelectItemAtIndexPath:(NSIndexPath *)indexPath {
+    return CFAbsoluteTimeGetCurrent() >= self.selectionSuppressedUntil;
 }
 
 - (void)collectionView:(UICollectionView *)collectionView
     didSelectItemAtIndexPath:(NSIndexPath *)indexPath {
-    if (indexPath.item == LGTileThemeToggle) {
-        [LGThemeManager.sharedManager toggleTheme];
-        return;
+    LGHomeItem *item = [self itemAtIndexPath:indexPath];
+    UIViewController *destination = nil;
+    switch (item.kind) {
+        case LGHomeItemKindSentences:
+            destination = [[LGSentenceBuilderViewController alloc] init];
+            break;
+        case LGHomeItemKindTranslate:
+            destination = [[LGTranslateViewController alloc] init];
+            break;
+        case LGHomeItemKindAlphabet:
+            destination = [[LGAlphabetViewController alloc] init];
+            break;
+        case LGHomeItemKindCategory: {
+            LGCategory *category = self.categoriesByID[item.categoryID];
+            if (category) destination = [[LGWordListViewController alloc] initWithCategory:category];
+            break;
+        }
     }
-    if (indexPath.item == LGTileHelp) {
-        [self.navigationController pushViewController:[[LGInfoViewController alloc] init]
-                                             animated:YES];
-        return;
+    if (destination) {
+        [self.navigationController pushViewController:destination animated:YES];
     }
-    if (indexPath.item == LGTileSentences) {
-        [self.navigationController
-            pushViewController:[[LGSentenceBuilderViewController alloc] init]
-                      animated:YES];
-        return;
-    }
-
-    LGCategory *category =
-        LGDataStore.sharedStore.categories[(NSUInteger)(indexPath.item - LGFixedTileCount)];
-    LGWordListViewController *list = [[LGWordListViewController alloc] initWithCategory:category];
-    [self.navigationController pushViewController:list animated:YES];
 }
 
 @end

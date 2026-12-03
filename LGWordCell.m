@@ -95,8 +95,9 @@
     }
     self.detailLabel.font = [theme fontOfSize:14 weight:UIFontWeightRegular];
     self.detailLabel.textColor = theme.secondaryTextColor;
-    self.backgroundColor = theme.backgroundColor;
-    self.contentView.backgroundColor = theme.backgroundColor;
+    // Transparent: the table paints the marble once, so rows do not each stamp their own patch.
+    self.backgroundColor = [UIColor clearColor];
+    self.contentView.backgroundColor = [UIColor clearColor];
 
     UIImage *star = [UIImage systemImageNamed:(favorite ? @"star.fill" : @"star")];
     [self.favoriteButton setImage:star forState:UIControlStateNormal];

@@ -2,7 +2,7 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-/// The 2x8 home grid: Favorites, theme toggle, and the 14 word categories.
+/// Home: three hero slabs (Sentences, Favorites, Alphabet), then themed chapter rows of word categories.
 @interface LGHomeViewController : UIViewController
 
 @property (nonatomic, assign) BOOL isPlayingAudio;

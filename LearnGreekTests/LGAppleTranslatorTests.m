@@ -31,9 +31,9 @@
     }
 }
 
-- (void)testTranslateModalStillBuildsWithTheTranslatorAttached {
-    Class modalClass = NSClassFromString(@"LGTranslateModalViewController");
-    UIViewController *modal = [[modalClass alloc] init];
+- (void)testTranslateScreenStillBuildsWithTheTranslatorAttached {
+    Class screenClass = NSClassFromString(@"LGTranslateViewController");
+    UIViewController *modal = [[screenClass alloc] init];
     XCTAssertNoThrow([modal loadViewIfNeeded]);
     if (@available(iOS 18.0, *)) {
         XCTAssertEqual(modal.childViewControllers.count, 1u);

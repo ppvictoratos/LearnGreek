@@ -2,14 +2,29 @@
 #import "LGDataStore.h"
 #import "LGLanguageManager.h"
 #import "LGSentence.h"
+#import "LGSentenceBuilderViewController.h"
+#import "LGChainable.h"
+#import "LGPhraseCell.h"
+#import "LGTranslationEntry.h"
 #import "LGSpeechService.h"
 #import "LGThemeManager.h"
 #import "LGWord.h"
 #import "LGWordCell.h"
 
-@interface LGFavoritesViewController () <UITableViewDataSource, UITableViewDelegate, LGWordCellDelegate>
+typedef NS_ENUM(NSInteger, LGFavoritesSectionKind) {
+    LGFavoritesSectionPhrases = 0,
+    LGFavoritesSectionWords = 1,
+};
+
+@interface LGFavoritesViewController () <UITableViewDataSource, UITableViewDelegate, LGWordCellDelegate,
+                                         LGPhraseCellDelegate>
+/// Starred words from the category lists.
 @property (nonatomic, copy) NSArray<LGWord *> *favorites;
-@property (nonatomic, strong) NSMutableArray<LGWord *> *chain;
+/// Starred translations from the translator.
+@property (nonatomic, copy) NSArray<LGTranslationEntry *> *phrases;
+/// Which groups are showing, in order. A group with nothing in it gets no section.
+@property (nonatomic, copy) NSArray<NSNumber *> *sectionKinds;
+@property (nonatomic, strong) NSMutableArray<id<LGChainable>> *chain;
 @property (nonatomic, strong) UILabel *sentenceLabel;
 @property (nonatomic, strong) UIButton *playButton;
 @property (nonatomic, strong) UIButton *saveButton;
@@ -23,18 +38,24 @@
 + (NSDictionary<NSString *, NSDictionary<NSString *, NSString *> *> *)localizedStrings {
     return @{
         @"empty" : @{
-            @"en" : @"Star words in the lists to find them here.",
-            @"es" : @"Marca palabras con la estrella para verlas aquí.",
-            @"it" : @"Segna parole con la stella per trovarle qui.",
-            @"fr" : @"Étoile des mots pour les retrouver ici.",
-            @"yue" : @"喺字表撳星，就會喺呢度見到。",
+            @"en" : @"Star words and translated phrases to find them here.",
+            @"es" : @"Marca palabras y frases traducidas para verlas aquí.",
+            @"it" : @"Segna parole e frasi tradotte per trovarle qui.",
+            @"fr" : @"Étoile des mots et des phrases traduites pour les retrouver ici.",
+            @"yue" : @"喺字表同翻譯度撳星，就會喺呢度見到。",
         },
         @"hint" : @{
-            @"en" : @"Tap words to chain them.",
-            @"es" : @"Toca palabras para encadenarlas.",
-            @"it" : @"Tocca le parole per concatenarle.",
-            @"fr" : @"Touche des mots pour les enchaîner.",
-            @"yue" : @"撳字串埋一齊。",
+            @"en" : @"Tap words or phrases to chain them.",
+            @"es" : @"Toca palabras o frases para encadenarlas.",
+            @"it" : @"Tocca parole o frasi per concatenarle.",
+            @"fr" : @"Touche des mots ou des phrases pour les enchaîner.",
+            @"yue" : @"撳字或句串埋一齊。",
+        },
+        @"phrasesHeader" : @{
+            @"en" : @"Phrases", @"es" : @"Frases", @"it" : @"Frasi", @"fr" : @"Phrases", @"yue" : @"句子",
+        },
+        @"wordsHeader" : @{
+            @"en" : @"Words", @"es" : @"Palabras", @"it" : @"Parole", @"fr" : @"Mots", @"yue" : @"字詞",
         },
     };
 }
@@ -82,6 +103,8 @@
     self.tableView.translatesAutoresizingMaskIntoConstraints = NO;
     [self.tableView registerClass:[LGWordCell class]
            forCellReuseIdentifier:[LGWordCell reuseIdentifier]];
+    [self.tableView registerClass:[LGPhraseCell class]
+           forCellReuseIdentifier:[LGPhraseCell reuseIdentifier]];
     [self.view addSubview:self.tableView];
 
     UILayoutGuide *safe = self.view.safeAreaLayoutGuide;
@@ -98,6 +121,8 @@
     NSNotificationCenter *center = [NSNotificationCenter defaultCenter];
     [center addObserver:self selector:@selector(reloadData)
                    name:LGFavoritesDidChangeNotification object:nil];
+    [center addObserver:self selector:@selector(reloadData)
+                   name:LGTranslationsDidChangeNotification object:nil];
     [center addObserver:self selector:@selector(applyTheme)
                    name:LGThemeDidChangeNotification object:nil];
 
@@ -121,13 +146,18 @@
 
 - (void)reloadData {
     self.favorites = LGDataStore.sharedStore.favoriteWords;
+    self.phrases = LGDataStore.sharedStore.favoriteTranslations;
+    NSMutableArray<NSNumber *> *kinds = [NSMutableArray array];
+    if (self.phrases.count > 0) [kinds addObject:@(LGFavoritesSectionPhrases)];
+    if (self.favorites.count > 0) [kinds addObject:@(LGFavoritesSectionWords)];
+    self.sectionKinds = kinds;
     // Unstarring a word after chaining it must not erase the sentence in progress.
     [self.tableView reloadData];
     [self updateEmptyState];
 }
 
 - (void)updateEmptyState {
-    if (self.favorites.count > 0) {
+    if (self.sectionKinds.count > 0) {
         self.tableView.backgroundView = nil;
         return;
     }
@@ -143,27 +173,26 @@
 
 #pragma mark - Chain
 
-- (NSString *)chainText {
+/// Joins one facet of every chained item, skipping the ones that have none.
+- (NSString *)joinedChain:(NSString *(^)(id<LGChainable> item))facet {
     NSMutableArray<NSString *> *parts = [NSMutableArray array];
-    for (LGWord *word in self.chain) [parts addObject:word.fullPhrase];
+    for (id<LGChainable> item in self.chain) {
+        NSString *part = facet(item);
+        if (part.length > 0) [parts addObject:part];
+    }
     return [parts componentsJoinedByString:@" "];
+}
+
+- (NSString *)chainText {
+    return [self joinedChain:^NSString *(id<LGChainable> item) { return item.chainText; }];
 }
 
 - (NSString *)chainPhonetic {
-    NSMutableArray<NSString *> *parts = [NSMutableArray array];
-    for (LGWord *word in self.chain) {
-        if (word.transliteration.length > 0) [parts addObject:word.transliteration];
-    }
-    return [parts componentsJoinedByString:@" "];
+    return [self joinedChain:^NSString *(id<LGChainable> item) { return item.chainPhonetic; }];
 }
 
 - (NSString *)chainTranslation {
-    NSMutableArray<NSString *> *parts = [NSMutableArray array];
-    for (LGWord *word in self.chain) {
-        NSString *english = [word translationForLanguage:@"en"];
-        if (english.length > 0) [parts addObject:english];
-    }
-    return [parts componentsJoinedByString:@" "];
+    return [self joinedChain:^NSString *(id<LGChainable> item) { return item.chainTranslation; }];
 }
 
 - (void)renderChain {
@@ -189,9 +218,19 @@
     sentence.translation = [self chainTranslation];
     [LGDataStore.sharedStore addSentence:sentence];
     [self clearChain];
-    // Back to the saved list so the new sentence is right there.
-    if (self.navigationController.topViewController == self) {
-        [self.navigationController popViewControllerAnimated:YES];
+    // Land on the saved list so the new sentence is right there. Favorites can be
+    // opened from the Sentences screen (pop back to it) or straight from home
+    // (swap in the Sentences screen so Back still returns home).
+    UINavigationController *nav = self.navigationController;
+    if (nav.topViewController == self) {
+        NSMutableArray<UIViewController *> *stack = [nav.viewControllers mutableCopy];
+        UIViewController *previous = stack.count > 1 ? stack[stack.count - 2] : nil;
+        if ([previous isKindOfClass:[LGSentenceBuilderViewController class]]) {
+            [nav popViewControllerAnimated:YES];
+        } else {
+            stack[stack.count - 1] = [[LGSentenceBuilderViewController alloc] init];
+            [nav setViewControllers:stack animated:YES];
+        }
     }
 }
 
@@ -208,7 +247,7 @@
 - (void)applyTheme {
     LGThemeManager *theme = LGThemeManager.sharedManager;
     self.view.backgroundColor = theme.backgroundColor;
-    self.tableView.backgroundColor = theme.backgroundColor;
+    self.tableView.backgroundColor = [UIColor clearColor]; // one marble for the whole screen, no seams
     self.tableView.separatorColor = theme.separatorColor;
     self.sentenceLabel.font = [theme fontOfSize:20 weight:UIFontWeightSemibold];
     self.playButton.tintColor = theme.accentColor;
@@ -221,12 +260,41 @@
 
 #pragma mark - UITableViewDataSource / Delegate
 
+- (LGFavoritesSectionKind)kindForSection:(NSInteger)section {
+    return (LGFavoritesSectionKind)self.sectionKinds[(NSUInteger)section].integerValue;
+}
+
+- (NSInteger)numberOfSectionsInTableView:(UITableView *)tableView {
+    return (NSInteger)self.sectionKinds.count;
+}
+
 - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
-    return (NSInteger)self.favorites.count;
+    return [self kindForSection:section] == LGFavoritesSectionPhrases ? (NSInteger)self.phrases.count
+                                                                      : (NSInteger)self.favorites.count;
+}
+
+/// Headers only appear when both groups are showing; a single group needs no label.
+- (NSString *)tableView:(UITableView *)tableView titleForHeaderInSection:(NSInteger)section {
+    if (self.sectionKinds.count < 2) return nil;
+    return [[self class] string:[self kindForSection:section] == LGFavoritesSectionPhrases ? @"phrasesHeader"
+                                                                                           : @"wordsHeader"];
+}
+
+- (void)tableView:(UITableView *)tableView willDisplayHeaderView:(UIView *)view forSection:(NSInteger)section {
+    UITableViewHeaderFooterView *header = (UITableViewHeaderFooterView *)view;
+    header.backgroundView = [[UIView alloc] init];   // clear: let the marble through
+    header.textLabel.textColor = LGThemeManager.sharedManager.secondaryTextColor;
 }
 
 - (UITableViewCell *)tableView:(UITableView *)tableView
          cellForRowAtIndexPath:(NSIndexPath *)indexPath {
+    if ([self kindForSection:indexPath.section] == LGFavoritesSectionPhrases) {
+        LGPhraseCell *cell = [tableView dequeueReusableCellWithIdentifier:[LGPhraseCell reuseIdentifier]
+                                                             forIndexPath:indexPath];
+        cell.delegate = self;
+        [cell configureWithEntry:self.phrases[(NSUInteger)indexPath.row] showsPlay:NO];
+        return cell;
+    }
     LGWordCell *cell = [tableView dequeueReusableCellWithIdentifier:[LGWordCell reuseIdentifier]
                                                        forIndexPath:indexPath];
     LGWord *word = self.favorites[(NSUInteger)indexPath.row];
@@ -237,7 +305,10 @@
 
 - (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
     [tableView deselectRowAtIndexPath:indexPath animated:YES];
-    [self.chain addObject:self.favorites[(NSUInteger)indexPath.row]];
+    id<LGChainable> item = [self kindForSection:indexPath.section] == LGFavoritesSectionPhrases
+        ? self.phrases[(NSUInteger)indexPath.row]
+        : self.favorites[(NSUInteger)indexPath.row];
+    [self.chain addObject:item];
     [self renderChain];
 }
 
@@ -245,6 +316,12 @@
     NSIndexPath *indexPath = [self.tableView indexPathForCell:cell];
     if (!indexPath) return;
     [LGDataStore.sharedStore toggleFavorite:self.favorites[(NSUInteger)indexPath.row]];
+}
+
+- (void)phraseCellDidTapFavorite:(LGPhraseCell *)cell {
+    NSIndexPath *indexPath = [self.tableView indexPathForCell:cell];
+    if (!indexPath) return;
+    [LGDataStore.sharedStore toggleFavoriteTranslation:self.phrases[(NSUInteger)indexPath.row]];
 }
 
 @end

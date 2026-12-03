@@ -7,7 +7,6 @@
 #import "LGWordCell.h"
 #import "LGSentence.h"
 #import "LGSentenceEditModalViewController.h"
-#import "LGTranslateModalViewController.h"
 #import "LGFavoritesViewController.h"
 #import "LearnGreek-Swift.h"
 #import <AVFoundation/AVFoundation.h>
@@ -16,13 +15,12 @@
 static NSString *const LGSavedSentenceCellID = @"LGSavedSentenceCell";
 
 @interface LGSentenceBuilderViewController () <UITableViewDataSource, UITableViewDelegate,
-                                               LGSentenceEditDelegate, LGTranslateDelegate>
+                                               LGSentenceEditDelegate>
 @property (nonatomic, strong) AVAudioPlayer *flushPlayer;
 @property (nonatomic, assign) BOOL suppressSentenceReload;
 @property (nonatomic, copy) NSArray<NSString *> *saved;
 @property (nonatomic, copy) NSArray<LGSentence *> *savedSentences;
 @property (nonatomic, strong) UITableView *tableView;
-@property (nonatomic, strong) UIButton *translateButton;
 @property (nonatomic, strong) UIButton *favoritesButton;
 @property (nonatomic, strong) UIStackView *actionBar;
 @end
@@ -36,11 +34,11 @@ static NSString *const LGSavedSentenceCellID = @"LGSavedSentenceCell";
             @"fr" : @"Phrases enregistrées", @"yue" : @"已儲句子",
         },
         @"emptyState" : @{
-            @"en" : @"Translate, or build from your favorites.",
-            @"es" : @"Traduce o crea con tus favoritos.",
-            @"it" : @"Traduci o crea con i preferiti.",
-            @"fr" : @"Traduis ou compose avec tes favoris.",
-            @"yue" : @"翻譯，或者用最愛字嚟組句子。",
+            @"en" : @"Build sentences from your favorites.",
+            @"es" : @"Crea frases con tus favoritos.",
+            @"it" : @"Crea frasi con i tuoi preferiti.",
+            @"fr" : @"Compose des phrases avec tes favoris.",
+            @"yue" : @"用你嘅最愛字詞組句子。",
         },
         @"flushTitle" : @{
             @"en" : @"Flush all data?",
@@ -49,10 +47,10 @@ static NSString *const LGSavedSentenceCellID = @"LGSavedSentenceCell";
             @"fr" : @"Vider toutes les données?",
         },
         @"flushMessage" : @{
-            @"en" : @"Deletes all sentences and unfavorites all words. Cannot be undone.",
-            @"es" : @"Elimina todas las frases y desmarcar todas las palabras. No se puede deshacer.",
-            @"it" : @"Elimina tutte le frasi e deseleziona tutte le parole preferite. Non è possibile annullare.",
-            @"fr" : @"Supprime toutes les phrases et défavorise tous les mots. Impossible à annuler.",
+            @"en" : @"Deletes all sentences, translations and favorites. Cannot be undone.",
+            @"es" : @"Elimina todas las frases, traducciones y favoritos. No se puede deshacer.",
+            @"it" : @"Elimina tutte le frasi, le traduzioni e i preferiti. Non è possibile annullare.",
+            @"fr" : @"Supprime toutes les phrases, traductions et favoris. Impossible à annuler.",
         },
         @"flushButton" : @{
             @"en" : @"Flush",
@@ -82,17 +80,14 @@ static NSString *const LGSavedSentenceCellID = @"LGSavedSentenceCell";
            forCellReuseIdentifier:LGSavedSentenceCellID];
     [self.view addSubview:self.tableView];
 
-    // Favorites and Translate live in a labeled bar at the bottom, so neither
-    // ever replaces the back button.
+    // Favorites is the way in to chaining sentences: a labeled bar at the
+    // bottom, so it never replaces the back button. (Translating happens on
+    // its own screen from home.)
     self.favoritesButton = [self barButtonWithTitle:@"Favorites"
                                              symbol:@"star.fill"
                                          identifier:@"sentence.favorites"
                                              action:@selector(showFavorites)];
-    self.translateButton = [self barButtonWithTitle:@"Translate"
-                                             symbol:@"translate"
-                                         identifier:@"sentence.translate"
-                                             action:@selector(showTranslateModal)];
-    self.actionBar = [[UIStackView alloc] initWithArrangedSubviews:@[ self.favoritesButton, self.translateButton ]];
+    self.actionBar = [[UIStackView alloc] initWithArrangedSubviews:@[ self.favoritesButton ]];
     self.actionBar.axis = UILayoutConstraintAxisHorizontal;
     self.actionBar.distribution = UIStackViewDistributionFillEqually;
     self.actionBar.spacing = 12;
@@ -254,8 +249,7 @@ static NSString *const LGSavedSentenceCellID = @"LGSavedSentenceCell";
 - (void)applyTheme {
     LGThemeManager *theme = LGThemeManager.sharedManager;
     self.view.backgroundColor = theme.backgroundColor;
-    self.tableView.backgroundColor = theme.backgroundColor;
-    self.translateButton.tintColor = theme.accentColor;
+    self.tableView.backgroundColor = [UIColor clearColor]; // one marble for the whole screen, no seams
     self.favoritesButton.tintColor = theme.accentColor;
     self.tableView.separatorColor = theme.separatorColor;
     [self.tableView reloadData];
@@ -279,12 +273,23 @@ static NSString *const LGSavedSentenceCellID = @"LGSavedSentenceCell";
          cellForRowAtIndexPath:(NSIndexPath *)indexPath {
     UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:LGSavedSentenceCellID forIndexPath:indexPath];
     LGSentence *sentence = self.savedSentences[(NSUInteger)indexPath.row];
+    LGThemeManager *theme = LGThemeManager.sharedManager;
+    cell.backgroundColor = [UIColor clearColor];
     cell.textLabel.text = sentence.text;
+    cell.textLabel.textColor = theme.primaryTextColor;
+    cell.textLabel.font = [theme fontOfSize:18 weight:UIFontWeightMedium];
     cell.imageView.image = [UIImage systemImageNamed:sentence.iconSymbolName];
+    cell.imageView.tintColor = theme.accentColor;
     return cell;
 }
 
 #pragma mark - UITableViewDelegate
+
+- (void)tableView:(UITableView *)tableView willDisplayHeaderView:(UIView *)view forSection:(NSInteger)section {
+    UITableViewHeaderFooterView *header = (UITableViewHeaderFooterView *)view;
+    header.backgroundView = [[UIView alloc] init];   // clear: let the marble through
+    header.textLabel.textColor = LGThemeManager.sharedManager.secondaryTextColor;
+}
 
 - (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
     [tableView deselectRowAtIndexPath:indexPath animated:YES];
@@ -379,20 +384,6 @@ static NSString *const LGSavedSentenceCellID = @"LGSavedSentenceCell";
 }
 
 - (void)sentenceDidDelete:(LGSentence *)sentence {
-    [self reloadData];
-}
-
-#pragma mark - Translate
-
-- (void)showTranslateModal {
-    LGTranslateModalViewController *vc = [[LGTranslateModalViewController alloc] init];
-    vc.delegate = self;
-    UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:vc];
-    nav.modalPresentationStyle = UIModalPresentationFormSheet;
-    [self presentViewController:nav animated:YES completion:nil];
-}
-
-- (void)translateModalDidSave:(NSString *)greekText {
     [self reloadData];
 }
 

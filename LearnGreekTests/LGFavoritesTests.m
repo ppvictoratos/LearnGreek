@@ -3,6 +3,7 @@
 #import "LGDataStore.h"
 #import "LGFavoritesViewController.h"
 #import "LGSentence.h"
+#import "LGTranslationEntry.h"
 #import "LGWord.h"
 
 @interface LGFavoritesViewController (LGTesting)
@@ -64,7 +65,7 @@
 
 - (void)testEmptyStateShowsWhenNothingIsStarred {
     [self openScreen];
-    XCTAssertEqual([[self table] numberOfRowsInSection:0], 0);
+    XCTAssertEqual([[self table] numberOfSections], 0, @"no section for a group with nothing in it");
     XCTAssertEqualObjects([self table].backgroundView.accessibilityIdentifier, @"favorites.emptyState");
 }
 
@@ -112,6 +113,31 @@
     XCTAssertEqual([self chain].count, 0u);
 }
 
+- (void)testSavingFromHomeLandsOnTheSentencesScreenWithBackStillGoingHome {
+    [self favoriteAllWords];
+    [self openScreen];   // root -> Favorites, like home -> Favorites
+    [self tapRow:0];
+    [self press:@"saveChain"];
+    XCTAssertTrue([self.nav.topViewController isKindOfClass:NSClassFromString(@"LGSentenceBuilderViewController")]);
+    XCTAssertEqual(self.nav.viewControllers.count, 2u, @"Back from Sentences returns to the screen Favorites was opened from");
+}
+
+- (void)testSavingFromSentencesPopsBackToIt {
+    [self favoriteAllWords];
+    UIViewController *root = [[UIViewController alloc] init];
+    UIViewController *sentences = [[NSClassFromString(@"LGSentenceBuilderViewController") alloc] init];
+    self.screen = [[LGFavoritesViewController alloc] init];
+    self.nav = [[UINavigationController alloc] initWithRootViewController:root];
+    [self.nav pushViewController:sentences animated:NO];
+    [self.nav pushViewController:self.screen animated:NO];
+    self.nav.view.frame = CGRectMake(0, 0, 375, 812);
+    [self.nav.view layoutIfNeeded];
+    [self tapRow:0];
+    [self press:@"saveChain"];
+    XCTAssertEqual(self.nav.viewControllers.count, 2u, @"Favorites is popped off; no second Sentences screen is stacked");
+    XCTAssertEqual(self.nav.topViewController, sentences, @"we are back on the original Sentences screen");
+}
+
 - (void)testSavingAnEmptyChainDoesNothing {
     [self favoriteAllWords];
     [self openScreen];
@@ -128,6 +154,73 @@
     [LGDataStore.sharedStore toggleFavorite:chained];
     XCTAssertEqual([[self table] numberOfRowsInSection:0], 2);
     XCTAssertEqual([self chain].count, 1u);
+}
+
+- (LGTranslationEntry *)starPhrase:(NSString *)greek english:(NSString *)english {
+    LGTranslationEntry *entry = [LGDataStore.sharedStore addTranslationWithGreek:greek english:english];
+    [LGDataStore.sharedStore toggleFavoriteTranslation:entry];
+    return entry;
+}
+
+- (void)testStarredPhrasesAppearInFavorites {
+    [self starPhrase:@"καλημέρα" english:@"good morning"];
+    [self openScreen];
+    XCTAssertEqual([[self table] numberOfSections], 1);
+    XCTAssertEqual([[self table] numberOfRowsInSection:0], 1);
+    XCTAssertNil([self table].backgroundView, @"a phrase alone is enough to hide the empty state");
+}
+
+- (void)testPhrasesThatAreNotStarredStayOutOfFavorites {
+    [LGDataStore.sharedStore addTranslationWithGreek:@"ναι" english:@"yes"];
+    [self openScreen];
+    XCTAssertEqual([[self table] numberOfSections], 0);
+    XCTAssertNotNil([self table].backgroundView);
+}
+
+- (void)testPhrasesAndWordsGetTheirOwnHeadedSections {
+    [self favoriteAllWords];
+    [self starPhrase:@"καλημέρα" english:@"good morning"];
+    [self openScreen];
+    XCTAssertEqual([[self table] numberOfSections], 2);
+    XCTAssertEqualObjects([self.screen tableView:[self table] titleForHeaderInSection:0], @"Phrases");
+    XCTAssertEqualObjects([self.screen tableView:[self table] titleForHeaderInSection:1], @"Words");
+    XCTAssertEqual([[self table] numberOfRowsInSection:0], 1);
+    XCTAssertEqual([[self table] numberOfRowsInSection:1], 3);
+}
+
+- (void)testAChainCanMixAPhraseAndAWordAndSavesBothToASentence {
+    [self favoriteAllWords];
+    LGTranslationEntry *phrase = [self starPhrase:@"καλημέρα" english:@"good morning"];
+    [self openScreen];
+    [self.screen tableView:[self table] didSelectRowAtIndexPath:[NSIndexPath indexPathForRow:0 inSection:0]]; // the phrase
+    [self.screen tableView:[self table] didSelectRowAtIndexPath:[NSIndexPath indexPathForRow:0 inSection:1]]; // a word
+    XCTAssertEqual([self chain].count, 2u);
+
+    LGWord *firstWord = LGDataStore.sharedStore.favoriteWords.firstObject;
+    NSString *expected = [NSString stringWithFormat:@"%@ %@", phrase.greek, firstWord.fullPhrase];
+    UILabel *label = [self.screen valueForKey:@"sentenceLabel"];
+    XCTAssertEqualObjects(label.text, expected);
+
+    [self press:@"saveChain"];
+    LGSentence *saved = LGDataStore.sharedStore.savedSentencesWithIcons.lastObject;
+    XCTAssertEqualObjects(saved.text, expected);
+    XCTAssertTrue([saved.translation hasPrefix:@"good morning"], @"the phrase's English is kept");
+}
+
+- (void)testUnstarringAPhraseRemovesItsRowButKeepsTheChain {
+    LGTranslationEntry *phrase = [self starPhrase:@"καλημέρα" english:@"good morning"];
+    [self openScreen];
+    [self.screen tableView:[self table] didSelectRowAtIndexPath:[NSIndexPath indexPathForRow:0 inSection:0]];
+    [LGDataStore.sharedStore toggleFavoriteTranslation:phrase];
+    XCTAssertEqual([[self table] numberOfSections], 0);
+    XCTAssertEqual([self chain].count, 1u);
+}
+
+- (void)testStarringFromTheTranslatorWhileFavoritesIsOpenShowsUpLive {
+    [self openScreen];
+    XCTAssertEqual([[self table] numberOfSections], 0);
+    [self starPhrase:@"ευχαριστώ" english:@"thank you"];
+    XCTAssertEqual([[self table] numberOfSections], 1);
 }
 
 - (void)testEveryLanguageHasEmptyAndHintCopy {

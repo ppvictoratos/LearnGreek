@@ -1,4 +1,5 @@
 #import "LGThemeManager.h"
+#import "LearnGreek-Swift.h"
 
 NSNotificationName const LGThemeDidChangeNotification = @"LGThemeDidChangeNotification";
 
@@ -62,45 +63,48 @@ static UIColor *LGColorFromHex(NSUInteger hex) {
 
 #pragma mark - Palette
 
-// Light mode: Aegean flag blue on white.
-// Dark mode: terminal green — neon accents on a deep green ground.
+// Light mode: Grecian white marble, Aegean azure accents.
+// Dark mode: Greek black marble, glowing Umbreon-blue accents.
+// Both marbles are generated procedurally (see LGMarble.swift).
+
+- (BOOL)isDark {
+    return self.style == LGThemeStyleDark;
+}
 
 - (UIColor *)backgroundColor {
-    return self.style == LGThemeStyleLight ? LGColorFromHex(0xF5F7FA) : LGColorFromHex(0x04150C);
+    return [LGMarble backgroundColorForDark:self.isDark];
 }
 
 - (UIColor *)cellColor {
-    return self.style == LGThemeStyleLight ? LGColorFromHex(0x0D5EAF) : LGColorFromHex(0x0A2417);
+    return self.isDark ? LGColorFromHex(0x0E141C) : LGColorFromHex(0xFBFAF8);
 }
 
 - (UIColor *)accentColor {
-    return self.style == LGThemeStyleLight ? LGColorFromHex(0x0D5EAF) : LGColorFromHex(0x00FF41);
+    return self.isDark ? LGColorFromHex(0x4DA8FF) : LGColorFromHex(0x1F6FEB);
 }
 
 - (UIColor *)primaryTextColor {
-    return self.style == LGThemeStyleLight ? LGColorFromHex(0x1A1A2E) : LGColorFromHex(0x00FF41);
+    return self.isDark ? LGColorFromHex(0xEAF3FF) : LGColorFromHex(0x141B2B);
 }
 
 - (UIColor *)secondaryTextColor {
-    return self.style == LGThemeStyleLight ? LGColorFromHex(0x5A6B7B) : LGColorFromHex(0x00CC33);
+    return self.isDark ? LGColorFromHex(0x8CA6C6) : LGColorFromHex(0x5F6C80);
 }
 
 - (UIColor *)separatorColor {
-    return self.style == LGThemeStyleLight ? LGColorFromHex(0xD8DEE6) : LGColorFromHex(0x0F3B22);
+    return self.isDark ? LGColorFromHex(0x1E2937) : LGColorFromHex(0xD9DCE2);
 }
 
 - (UIFont *)fontOfSize:(CGFloat)size weight:(UIFontWeight)weight {
-    if (self.style == LGThemeStyleDark) {
-        // Terminal-style monospaced type for dark mode.
-        return [UIFont monospacedSystemFontOfSize:size weight:weight];
-    }
     return [UIFont systemFontOfSize:size weight:weight];
 }
 
 - (void)applyToNavigationController:(UINavigationController *)nav {
     UINavigationBarAppearance *appearance = [[UINavigationBarAppearance alloc] init];
     [appearance configureWithOpaqueBackground];
-    appearance.backgroundColor = self.backgroundColor;
+    // Bars cannot tile, so they take the marble's average tone and an inlaid accent hairline.
+    appearance.backgroundColor = [LGMarble averageColorForDark:self.isDark];
+    appearance.shadowColor = [self.accentColor colorWithAlphaComponent:0.35];
     appearance.titleTextAttributes = @{
         NSForegroundColorAttributeName : self.primaryTextColor,
         NSFontAttributeName : [self fontOfSize:17 weight:UIFontWeightSemibold],

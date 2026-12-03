@@ -1,6 +1,6 @@
 #import <Foundation/Foundation.h>
 
-@class LGCategory, LGWord, LGSentence, LGPhrase;
+@class LGCategory, LGWord, LGSentence, LGPhrase, LGTranslationEntry;
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -12,6 +12,9 @@ extern NSNotificationName const LGSentencesDidChangeNotification;
 
 /// Posted whenever a phrase is saved, updated, or deleted.
 extern NSNotificationName const LGPhrasesDidChangeNotification;
+
+/// Posted whenever a translation is added, starred, unstarred or deleted.
+extern NSNotificationName const LGTranslationsDidChangeNotification;
 
 /// Number of sentence slots on the home screen.
 extern NSUInteger const LGHomeScreenSlotCount;
@@ -60,6 +63,20 @@ extern NSUInteger const LGHomeScreenSlotCount;
 - (void)updatePhrase:(LGPhrase *)phrase;
 - (void)deletePhrase:(LGPhrase *)phrase;
 - (void)deleteAllPhrases;
+
+/// Everything the learner has translated, newest first.
+@property (nonatomic, copy, readonly) NSArray<LGTranslationEntry *> *translations;
+
+/// The starred translations, newest first.
+@property (nonatomic, copy, readonly) NSArray<LGTranslationEntry *> *favoriteTranslations;
+
+/// Adds a translated word or phrase to the top of the list and returns it.
+/// Blank input returns nil. Translating the same thing again moves the existing
+/// entry to the top instead of adding a duplicate, and keeps its star.
+- (nullable LGTranslationEntry *)addTranslationWithGreek:(NSString *)greek english:(NSString *)english;
+- (void)toggleFavoriteTranslation:(LGTranslationEntry *)entry;
+- (void)deleteTranslation:(LGTranslationEntry *)entry;
+- (void)deleteAllTranslations;
 
 /// For tests: load from an explicit bundle and defaults suite.
 - (instancetype)initWithBundle:(NSBundle *)bundle userDefaults:(NSUserDefaults *)defaults;

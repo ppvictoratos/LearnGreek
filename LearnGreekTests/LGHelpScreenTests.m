@@ -1,6 +1,7 @@
 #import <XCTest/XCTest.h>
 #import "LGFunctionalHelpers.h"
 #import "LGInfoViewController.h"
+#import "LGLanguageManager.h"
 #import "LGThemeManager.h"
 
 @interface LGHelpScreenTests : XCTestCase
@@ -66,6 +67,41 @@
     toggle.on = !before;
     [toggle sendActionsForControlEvents:UIControlEventValueChanged];
     XCTAssertEqual(LGThemeManager.sharedManager.showPronunciation, !before);
+}
+
+- (void)testDarkModeSwitchStartsMatchingTheTheme {
+    UISwitch *toggle = [self switchNamed:@"themeSwitch"];
+    XCTAssertEqual(toggle.on, LGThemeManager.sharedManager.isDark);
+    XCTAssertEqualObjects(toggle.accessibilityIdentifier, @"info.themeSwitch");
+}
+
+- (void)testFlippingTheDarkModeSwitchTogglesTheThemeAndRestylesTheScreen {
+    LGThemeManager *theme = LGThemeManager.sharedManager;
+    BOOL before = theme.isDark;
+    UISwitch *toggle = [self switchNamed:@"themeSwitch"];
+    [toggle sendActionsForControlEvents:UIControlEventValueChanged];
+    XCTAssertEqual(theme.isDark, !before);
+    XCTAssertEqual(toggle.on, !before, @"the switch follows the theme it just changed");
+    XCTAssertTrue([toggle.onTintColor isEqual:theme.accentColor], @"and picks up the new accent");
+    [theme toggleTheme];   // put it back
+    XCTAssertEqual(theme.isDark, before);
+}
+
+- (void)testLanguageButtonShowsTheCurrentLanguageAndIsFindable {
+    UIButton *button = [self.help valueForKey:@"languageButton"];
+    XCTAssertEqualObjects(button.accessibilityIdentifier, @"info.languageButton");
+    NSString *current = [LGLanguageManager displayNameForLanguageCode:LGLanguageManager.sharedManager.languageCode];
+    XCTAssertTrue([[button titleForState:UIControlStateNormal] containsString:current]);
+}
+
+- (void)testHelpScrollsSoTheExtraSettingsFitASmallScreen {
+    UIScrollView *scroll = nil;
+    for (UIView *v in self.help.view.subviews) {
+        if ([v isKindOfClass:[UIScrollView class]]) scroll = (UIScrollView *)v;
+    }
+    XCTAssertNotNil(scroll);
+    [self.help.view layoutIfNeeded];
+    XCTAssertGreaterThan(scroll.contentSize.height, 0);
 }
 
 - (void)testBlurbExplainsTheGreekArticles {

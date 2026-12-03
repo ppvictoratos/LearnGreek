@@ -3,15 +3,18 @@
 #import "LGWord.h"
 #import "LGSentence.h"
 #import "LGPhrase.h"
+#import "LGTranslationEntry.h"
 
 NSNotificationName const LGFavoritesDidChangeNotification = @"LGFavoritesDidChangeNotification";
 NSNotificationName const LGSentencesDidChangeNotification = @"LGSentencesDidChangeNotification";
 NSNotificationName const LGPhrasesDidChangeNotification = @"LGPhrasesDidChangeNotification";
+NSNotificationName const LGTranslationsDidChangeNotification = @"LGTranslationsDidChangeNotification";
 
 static NSString *const LGFavoritesDefaultsKey = @"LGFavoriteWordIDs";
 static NSString *const LGSentencesDefaultsKey = @"LGSavedSentences";
 static NSString *const LGHomeScreenSentencesDefaultsKey = @"LGHomeScreenSentences";
 static NSString *const LGPhrasesDefaultsKey = @"LGPhrases";
+static NSString *const LGTranslationsDefaultsKey = @"LGTranslationEntries";
 
 NSUInteger const LGHomeScreenSlotCount = 4;
 
@@ -22,6 +25,7 @@ NSUInteger const LGHomeScreenSlotCount = 4;
 @property (nonatomic, strong) NSMutableArray<LGSentence *> *savedSentencesWithIconsMutable;
 @property (nonatomic, strong) NSMutableArray<NSString *> *pinnedIDsMutable;
 @property (nonatomic, strong) NSMutableArray<LGPhrase *> *phrasesMutable;
+@property (nonatomic, strong) NSMutableArray<LGTranslationEntry *> *translationsMutable;
 @property (nonatomic, copy) NSArray<LGCategory *> *categories;
 @end
 
@@ -62,6 +66,7 @@ NSUInteger const LGHomeScreenSlotCount = 4;
         NSLog(@"[LGDataStore] Loading phrases...");
         [self loadPhrases];
         NSLog(@"[LGDataStore] Loaded %lu phrases", (unsigned long)_phrasesMutable.count);
+        [self loadTranslations];
     }
     return self;
 }
@@ -245,6 +250,8 @@ NSUInteger const LGHomeScreenSlotCount = 4;
     [self.defaults synchronize];
     [[NSNotificationCenter defaultCenter] postNotificationName:LGSentencesDidChangeNotification object:nil];
     [[NSNotificationCenter defaultCenter] postNotificationName:LGFavoritesDidChangeNotification object:nil];
+    // Flush means everything: the translator's list and its stars go too.
+    [self deleteAllTranslations];
 }
 
 - (void)persistSentencesWithIcons {
@@ -373,6 +380,79 @@ NSUInteger const LGHomeScreenSlotCount = 4;
 - (void)deleteAllPhrases {
     [self.phrasesMutable removeAllObjects];
     [self persistPhrases];
+}
+
+#pragma mark - Translations
+
+- (void)loadTranslations {
+    _translationsMutable = [NSMutableArray array];
+    for (id item in [self.defaults arrayForKey:LGTranslationsDefaultsKey] ?: @[]) {
+        if (![item isKindOfClass:NSDictionary.class]) continue;
+        LGTranslationEntry *entry = [[LGTranslationEntry alloc] initWithDictionary:item];
+        if (entry) [_translationsMutable addObject:entry];
+    }
+    NSLog(@"[LGDataStore] Loaded %lu translations", (unsigned long)_translationsMutable.count);
+}
+
+- (NSArray<LGTranslationEntry *> *)translations {
+    return [self.translationsMutable copy] ?: @[];
+}
+
+- (NSArray<LGTranslationEntry *> *)favoriteTranslations {
+    NSPredicate *starred = [NSPredicate predicateWithFormat:@"favorite == YES"];
+    return [self.translationsMutable filteredArrayUsingPredicate:starred] ?: @[];
+}
+
+- (void)persistTranslationsPostingFavorites:(BOOL)favoritesChanged {
+    NSMutableArray *encoded = [NSMutableArray arrayWithCapacity:self.translationsMutable.count];
+    for (LGTranslationEntry *entry in self.translationsMutable) {
+        [encoded addObject:[entry dictionaryRepresentation]];
+    }
+    [self.defaults setObject:encoded forKey:LGTranslationsDefaultsKey];
+    [self.defaults synchronize];
+    NSNotificationCenter *center = [NSNotificationCenter defaultCenter];
+    [center postNotificationName:LGTranslationsDidChangeNotification object:nil];
+    if (favoritesChanged) {
+        [center postNotificationName:LGFavoritesDidChangeNotification object:nil];
+    }
+}
+
+- (LGTranslationEntry *)addTranslationWithGreek:(NSString *)greek english:(NSString *)english {
+    NSCharacterSet *blanks = NSCharacterSet.whitespaceAndNewlineCharacterSet;
+    NSString *g = [greek stringByTrimmingCharactersInSet:blanks];
+    NSString *e = [english stringByTrimmingCharactersInSet:blanks];
+    if (g.length == 0 || e.length == 0) return nil;
+
+    NSUInteger existing = [self.translationsMutable indexOfObjectPassingTest:^BOOL(LGTranslationEntry *entry, NSUInteger i, BOOL *stop) {
+        return [entry.greek isEqualToString:g] && [entry.english caseInsensitiveCompare:e] == NSOrderedSame;
+    }];
+    LGTranslationEntry *entry;
+    if (existing != NSNotFound) {
+        entry = self.translationsMutable[existing];
+        [self.translationsMutable removeObjectAtIndex:existing];
+    } else {
+        entry = [[LGTranslationEntry alloc] initWithGreek:g english:e];
+    }
+    [self.translationsMutable insertObject:entry atIndex:0];
+    [self persistTranslationsPostingFavorites:NO];
+    return entry;
+}
+
+- (void)toggleFavoriteTranslation:(LGTranslationEntry *)entry {
+    if (![self.translationsMutable containsObject:entry]) return;
+    entry.favorite = !entry.favorite;
+    [self persistTranslationsPostingFavorites:YES];
+}
+
+- (void)deleteTranslation:(LGTranslationEntry *)entry {
+    BOOL wasFavorite = entry.favorite;
+    [self.translationsMutable removeObject:entry];
+    [self persistTranslationsPostingFavorites:wasFavorite];
+}
+
+- (void)deleteAllTranslations {
+    [self.translationsMutable removeAllObjects];
+    [self persistTranslationsPostingFavorites:YES];
 }
 
 @end

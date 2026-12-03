@@ -1,13 +1,14 @@
 #import <XCTest/XCTest.h>
-#import "LGFunctionalHelpers.h"
 #import "LGCategory.h"
 #import "LGDataStore.h"
 #import "LGHomeViewController.h"
 
 static NSString *const LGTestTitle = @"Ελληνικά";
 
+/// Home is three hero slabs, then five themed chapter rows of categories.
 @interface LGHomeScreenTests : XCTestCase
 @property (nonatomic, strong) LGHomeViewController *home;
+@property (nonatomic, strong) UINavigationController *nav;
 @end
 
 @implementation LGHomeScreenTests
@@ -15,62 +16,86 @@ static NSString *const LGTestTitle = @"Ελληνικά";
 - (void)setUp {
     [super setUp];
     self.home = [[LGHomeViewController alloc] init];
-    self.home.view.frame = CGRectMake(0, 0, 375, 812);
+    self.nav = [[UINavigationController alloc] initWithRootViewController:self.home];
+    self.nav.view.frame = CGRectMake(0, 0, 375, 812);
     [self.home loadViewIfNeeded];
-    [self.home.view layoutIfNeeded];
+    [self.nav.view layoutIfNeeded];
 }
 
 - (UICollectionView *)grid {
     return [self.home valueForKey:@"collectionView"];
 }
 
-- (NSArray<NSIndexPath *> *)allTileIndexPaths {
-    NSInteger count = [[self grid] numberOfItemsInSection:0];
-    NSMutableArray<NSNumber *> *indexes = [NSMutableArray arrayWithCapacity:(NSUInteger)count];
-    for (NSInteger i = 0; i < count; i++) {
-        [indexes addObject:@(i)];
+/// The Swift LGHomeSection objects, read through the runtime (the test target cannot see the Swift header).
+- (NSArray *)sections {
+    return [self.home valueForKey:@"sections"];
+}
+
+- (UICollectionViewCell *)cellAtSection:(NSInteger)section item:(NSInteger)item {
+    NSIndexPath *path = [NSIndexPath indexPathForItem:item inSection:section];
+    return [self.home performSelector:@selector(collectionView:cellForItemAtIndexPath:)
+                           withObject:[self grid]
+                           withObject:path];
+}
+
+- (NSString *)spokenName:(NSIndexPath *)path {
+    SEL sel = NSSelectorFromString(@"spokenNameForItemAtIndexPath:");
+    XCTAssertTrue([self.home respondsToSelector:sel]);
+    return [self.home performSelector:sel withObject:path];
+}
+
+#pragma mark - Structure
+
+- (void)testHomeIsHeroSlabsThenFiveChapters {
+    XCTAssertEqual([[self grid] numberOfSections], 6);
+    XCTAssertEqual([[self grid] numberOfItemsInSection:0], 3);
+    XCTAssertTrue([[self.sections.firstObject valueForKey:@"isHero"] boolValue]);
+}
+
+- (void)testEverySeventeenCategoriesIsInExactlyOneChapter {
+    NSInteger total = 0;
+    for (NSInteger s = 1; s < [[self grid] numberOfSections]; s++) {
+        NSInteger n = [[self grid] numberOfItemsInSection:s];
+        XCTAssertGreaterThan(n, 0);
+        XCTAssertLessThanOrEqual(n, 5, @"short rows, not a wall of buttons");
+        total += n;
     }
-    return [indexes lg_map:^id(NSNumber *i) {
-        return [NSIndexPath indexPathForItem:i.integerValue inSection:0];
-    }];
+    XCTAssertEqual(total, (NSInteger)LGDataStore.sharedStore.categories.count);
 }
 
-- (void)testGridHasAnEvenNumberOfTilesSoColumnsAlign {
-    NSInteger count = [[self grid] numberOfItemsInSection:0];
-    XCTAssertEqual(count % 2, 0);
+- (void)testHeroSlabsAreSentencesTranslateAlphabetInThatOrder {
+    NSArray<NSString *> *ids = @[ @"home.tile.sentences", @"home.tile.translate", @"home.tile.alphabet" ];
+    for (NSInteger i = 0; i < 3; i++) {
+        XCTAssertEqualObjects([self cellAtSection:0 item:i].accessibilityIdentifier, ids[(NSUInteger)i]);
+    }
 }
 
-- (void)testGridHoldsSentencesThemeAndHelpThenEveryCategory {
-    NSArray<NSString *> *identifiers = [[self allTileIndexPaths] lg_map:^id(NSIndexPath *path) {
-        UICollectionViewCell *cell = [self.home performSelector:@selector(collectionView:cellForItemAtIndexPath:)
-                                                     withObject:[self grid]
-                                                     withObject:path];
-        return cell.accessibilityIdentifier;
-    }];
-    XCTAssertEqualObjects([identifiers subarrayWithRange:NSMakeRange(0, 3)],
-                          (@[@"home.tile.sentences", @"home.tile.theme", @"home.tile.help"]));
-    NSArray<NSString *> *categoryTiles = [identifiers subarrayWithRange:NSMakeRange(3, identifiers.count - 3)];
-    XCTAssertTrue([categoryTiles lg_filter:^BOOL(NSString *id) { return [id hasPrefix:@"home.tile."]; }].count
-                  == categoryTiles.count);
-    XCTAssertEqual(categoryTiles.count, 17u);
+- (void)testEveryCategoryHasAnIdentifiedCard {
+    NSMutableSet<NSString *> *seen = [NSMutableSet set];
+    for (NSInteger s = 1; s < [[self grid] numberOfSections]; s++) {
+        for (NSInteger i = 0; i < [[self grid] numberOfItemsInSection:s]; i++) {
+            [seen addObject:[self cellAtSection:s item:i].accessibilityIdentifier];
+        }
+    }
+    NSMutableSet<NSString *> *expected = [NSMutableSet set];
+    for (LGCategory *c in LGDataStore.sharedStore.categories) {
+        [expected addObject:[NSString stringWithFormat:@"home.tile.%@", c.categoryID]];
+    }
+    XCTAssertEqualObjects(seen, expected);
 }
 
-- (void)testEveryTileIsAtLeastAsTallAsItsContent {
-    NSArray<NSNumber *> *heights = [[self allTileIndexPaths] lg_map:^id(NSIndexPath *path) {
-        UICollectionViewLayoutAttributes *attributes =
-            [[self grid].collectionViewLayout layoutAttributesForItemAtIndexPath:path];
-        return @(attributes.frame.size.height);
-    }];
-    NSArray<NSNumber *> *tooShort = [heights lg_filter:^BOOL(NSNumber *height) { return height.doubleValue < 52; }];
-    XCTAssertEqual(tooShort.count, 0u);
+- (void)testHomeBarIsJustTheTitleAndTheHelpButton {
+    XCTAssertNil(self.home.navigationItem.leftBarButtonItem);
+    XCTAssertEqual(self.home.navigationItem.rightBarButtonItems.count, 1u, @"theme and language moved into Help");
+    XCTAssertEqualObjects(self.home.navigationItem.rightBarButtonItem.accessibilityIdentifier, @"home.helpButton");
 }
 
-- (void)testTileWidthsMatchAcrossTheRow {
-    NSArray<NSNumber *> *widths = [[self allTileIndexPaths] lg_map:^id(NSIndexPath *path) {
-        return @([[self grid].collectionViewLayout layoutAttributesForItemAtIndexPath:path].frame.size.width);
-    }];
-    NSSet<NSNumber *> *distinct = [NSSet setWithArray:widths];
-    XCTAssertEqual(distinct.count, 1u);
+- (void)testChapterHeadersCarryTheGreekChapterNames {
+    NSArray<NSString *> *titles = [[self.sections subarrayWithRange:NSMakeRange(1, 5)]
+        valueForKey:@"titleGreek"];
+    XCTAssertEqualObjects(titles, (@[ @"Καθημερινά", @"Ταξίδι", @"Φύση & Χρώματα", @"Πολιτισμός", @"Γλώσσα" ]));
+    Class layoutClass = NSClassFromString(@"LGHomeLayout");
+    XCTAssertEqualObjects([layoutClass valueForKey:@"headerKind"], @"chapterHeader");
 }
 
 - (void)testTitleIsEllinikaAndTapSpeaksIt {
@@ -80,30 +105,67 @@ static NSString *const LGTestTitle = @"Ελληνικά";
     XCTAssertEqual(title.gestureRecognizers.count, 1u);
 }
 
-#pragma mark - Hold a tile to hear its name
+#pragma mark - Layout
 
-- (void)testHoldingAFixedTileSpeaksItsGreekTitle {
-    SEL sel = NSSelectorFromString(@"spokenNameForTileAtIndex:");
-    XCTAssertTrue([self.home respondsToSelector:sel]);
-    NSString *(*call)(id, SEL, NSInteger) = (void *)[self.home methodForSelector:sel];
-    XCTAssertEqualObjects(call(self.home, sel, 0), @"Προτάσεις");
-    XCTAssertEqualObjects(call(self.home, sel, 1), @"Θέμα");
-    XCTAssertEqualObjects(call(self.home, sel, 2), @"Βοήθεια");
+- (void)testGridUsesACompositionalLayoutSoChapterRowsScrollSideways {
+    XCTAssertTrue([[self grid].collectionViewLayout isKindOfClass:[UICollectionViewCompositionalLayout class]]);
 }
 
-- (void)testHoldingACategoryTileSpeaksItsGreekName {
-    SEL sel = NSSelectorFromString(@"spokenNameForTileAtIndex:");
-    NSString *(*call)(id, SEL, NSInteger) = (void *)[self.home methodForSelector:sel];
-    NSArray<LGCategory *> *categories = LGDataStore.sharedStore.categories;
-    for (NSUInteger i = 0; i < categories.count; i++) {
-        XCTAssertEqualObjects(call(self.home, sel, (NSInteger)i + 3), categories[i].nameGreek);
+- (void)testGridBackgroundIsClearSoTheMarbleShowsThrough {
+    XCTAssertEqualObjects([self grid].backgroundColor, [UIColor clearColor]);
+}
+
+#pragma mark - Hold a card to hear its name
+
+- (void)testHoldingAHeroCardSpeaksItsGreekTitle {
+    XCTAssertEqualObjects([self spokenName:[NSIndexPath indexPathForItem:0 inSection:0]], @"Προτάσεις");
+    XCTAssertEqualObjects([self spokenName:[NSIndexPath indexPathForItem:1 inSection:0]], @"Μετάφραση");
+    XCTAssertEqualObjects([self spokenName:[NSIndexPath indexPathForItem:2 inSection:0]], @"Αλφάβητο");
+}
+
+- (void)testHoldingACategoryCardSpeaksItsGreekName {
+    for (NSInteger s = 1; s < [[self grid] numberOfSections]; s++) {
+        for (NSInteger i = 0; i < [[self grid] numberOfItemsInSection:s]; i++) {
+            id item = [self.sections[(NSUInteger)s] valueForKey:@"items"][(NSUInteger)i];
+            XCTAssertEqualObjects([self spokenName:[NSIndexPath indexPathForItem:i inSection:s]], [item valueForKey:@"titleGreek"]);
+        }
     }
-    XCTAssertNil(call(self.home, sel, (NSInteger)categories.count + 3));
+    XCTAssertNil([self spokenName:[NSIndexPath indexPathForItem:99 inSection:1]]);
+    XCTAssertNil([self spokenName:[NSIndexPath indexPathForItem:0 inSection:99]]);
 }
 
-- (void)testGridHasALongPressRecognizerForSpeakingNames {
+- (BOOL)canSelectFirstCard {
+    return [self.home collectionView:[self grid] shouldSelectItemAtIndexPath:[NSIndexPath indexPathForItem:0 inSection:1]];
+}
+
+- (void)testHoldingACardSpeaksButDoesNotAlsoOpenIt {
+    UICollectionViewCell *cell = [self cellAtSection:1 item:0];
+    XCTAssertTrue([self canSelectFirstCard], @"a plain tap opens the card");
+
+    void (^hold)(void) = [cell valueForKey:@"onHold"];
+    void (^release)(void) = [cell valueForKey:@"onHoldEnded"];
+    XCTAssertNotNil(hold);
+    XCTAssertNotNil(release);
+
+    hold();
+    XCTAssertFalse([self canSelectFirstCard], @"no selection while the finger is held down");
+    release();
+    XCTAssertFalse([self canSelectFirstCard], @"the lift that ends a hold must not become a tap");
+
+    XCTestExpectation *later = [self expectationWithDescription:@"selection works again"];
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.6 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        XCTAssertTrue([self canSelectFirstCard], @"taps work again right after");
+        [later fulfill];
+    });
+    [self waitForExpectations:@[ later ] timeout:3];
+}
+
+- (void)testEveryCardCanBeHeldAndHasAHoldHandler {
+    UICollectionViewCell *cell = [self cellAtSection:1 item:0];
+    XCTAssertTrue([cell isKindOfClass:NSClassFromString(@"LGMarbleCardCell")]);
+    XCTAssertNotNil([cell valueForKey:@"onHold"]);
     BOOL found = NO;
-    for (UIGestureRecognizer *g in [self grid].gestureRecognizers) {
+    for (UIGestureRecognizer *g in cell.gestureRecognizers) {
         if ([g isKindOfClass:[UILongPressGestureRecognizer class]]) found = YES;
     }
     XCTAssertTrue(found);

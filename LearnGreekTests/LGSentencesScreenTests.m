@@ -8,8 +8,9 @@
 + (NSDictionary *)localizedStrings;
 @end
 
-/// The Sentences screen is a full-height saved list with a visible Translate
-/// bar; favorites and the word chain no longer live here.
+/// The Sentences screen is a full-height saved list with one Favorites button
+/// below it. Translating lives on its own screen; favorites and the word chain
+/// are reached from here.
 @interface LGSentencesScreenTests : XCTestCase
 @property (nonatomic, strong) UINavigationController *nav;
 @property (nonatomic, strong) LGSentenceBuilderViewController *screen;
@@ -37,43 +38,43 @@
     return [self.screen valueForKey:@"tableView"];
 }
 
-- (UIButton *)translateButton {
-    return [self.screen valueForKey:@"translateButton"];
-}
-
 - (UIButton *)favoritesButton {
     return [self.screen valueForKey:@"favoritesButton"];
 }
 
-/// Button frame in the screen's coordinate space (the buttons sit inside a stack).
+/// Button frame in the screen's coordinate space (the button sits inside a stack).
 - (CGRect)frameInScreen:(UIView *)view {
     return [view.superview convertRect:view.frame toView:self.screen.view];
 }
 
-- (void)testTranslateDoesNotReplaceTheBackButton {
+- (UIView *)descendantWithIdentifier:(NSString *)identifier in:(UIView *)view {
+    if ([view.accessibilityIdentifier isEqualToString:identifier]) return view;
+    for (UIView *sub in view.subviews) {
+        UIView *found = [self descendantWithIdentifier:identifier in:sub];
+        if (found) return found;
+    }
+    return nil;
+}
+
+- (void)testTheBackButtonIsNotReplaced {
     XCTAssertNil(self.screen.navigationItem.leftBarButtonItem);
     XCTAssertFalse(self.screen.navigationItem.hidesBackButton);
 }
 
-- (void)testTranslateIsAVisibleLabeledBarBelowTheList {
-    UIButton *button = [self translateButton];
-    XCTAssertNotNil(button);
-    XCTAssertEqualObjects(button.accessibilityIdentifier, @"sentence.translate");
-    XCTAssertGreaterThan([button titleForState:UIControlStateNormal].length, 0u);
+- (void)testFavoritesIsAVisibleLabeledButtonBelowTheList {
+    UIButton *button = [self favoritesButton];
+    XCTAssertEqualObjects(button.accessibilityIdentifier, @"sentence.favorites");
+    XCTAssertEqualObjects([button titleForState:UIControlStateNormal], @"Favorites");
     XCTAssertTrue([button isDescendantOfView:self.screen.view]);
     XCTAssertGreaterThanOrEqual([self frameInScreen:button].origin.y,
                                 ([self table].frame.origin.y + [self table].frame.size.height) - 1);
 }
 
-- (void)testFavoritesIsAVisibleLabeledButtonNextToTranslate {
-    UIButton *favorites = [self favoritesButton];
-    XCTAssertNotNil(favorites);
-    XCTAssertEqualObjects(favorites.accessibilityIdentifier, @"sentence.favorites");
-    XCTAssertEqualObjects([favorites titleForState:UIControlStateNormal], @"Favorites");
-    CGRect fav = [self frameInScreen:favorites];
-    CGRect tr = [self frameInScreen:[self translateButton]];
-    XCTAssertLessThan(fav.origin.x, tr.origin.x);
-    XCTAssertEqualWithAccuracy(fav.origin.y, tr.origin.y, 1.0);
+- (void)testFavoritesIsTheOnlyButtonBelowTheListAndSpansTheWidth {
+    CGRect frame = [self frameInScreen:[self favoritesButton]];
+    XCTAssertGreaterThan(frame.size.width, 300, @"a single full-width button, not half a bar");
+    XCTAssertNil([self descendantWithIdentifier:@"sentence.translate" in:self.screen.view],
+                 @"Translate has its own screen now");
 }
 
 - (void)testFavoritesButtonOpensTheFavoritesScreen {
@@ -101,12 +102,11 @@
     XCTAssertNil([self table].backgroundView);
 }
 
-- (void)testListFillsTheScreenToTheBottomForEndlessScroll {
+- (void)testListFillsTheScreenDownToTheFavoritesButton {
     [self.nav.view layoutIfNeeded];
     UITableView *table = [self table];
-    UIButton *button = [self translateButton];
     XCTAssertEqualWithAccuracy((table.frame.origin.y + table.frame.size.height),
-                               [self frameInScreen:button].origin.y, 12.0);
+                               [self frameInScreen:[self favoritesButton]].origin.y, 12.0);
     XCTAssertGreaterThan(table.frame.size.height, 400);
 }
 
@@ -119,7 +119,15 @@
     }
 }
 
-- (void)testSentencesScreenHasNoFavoritesCopyLeft {
+- (void)testFlushWarningNamesEverythingItDeletesInEveryLanguage {
+    NSDictionary *strings = [LGSentenceBuilderViewController localizedStrings];
+    for (NSString *code in @[ @"en", @"es", @"it", @"fr" ]) {
+        XCTAssertGreaterThan([strings[@"flushMessage"][code] length], 0u);
+    }
+    XCTAssertTrue([strings[@"flushMessage"][@"en"] containsString:@"translations"]);
+}
+
+- (void)testSentencesScreenHasNoOldChainOrFavoritesCopyLeft {
     NSDictionary *strings = [LGSentenceBuilderViewController localizedStrings];
     XCTAssertNil(strings[@"favoritesHeader"]);
     XCTAssertNil(strings[@"noFavorites"]);

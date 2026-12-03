@@ -15,6 +15,7 @@ extern NSNotificationName const LGThemeDidChangeNotification;
 @property (class, nonatomic, readonly) LGThemeManager *sharedManager;
 
 @property (nonatomic, readonly) LGThemeStyle style;
+@property (nonatomic, readonly) BOOL isDark;
 @property (nonatomic, readonly) BOOL showPronunciation;
 @property (nonatomic, readonly) BOOL showTranslation;
 

@@ -1,5 +1,6 @@
 #import "LGAppDelegate.h"
 #import "LGHomeViewController.h"
+#import "LearnGreek-Swift.h"
 #import "LGThemeManager.h"
 
 @implementation LGAppDelegate
@@ -7,12 +8,14 @@
 - (BOOL)application:(UIApplication *)application
     didFinishLaunchingWithOptions:(NSDictionary *)launchOptions {
     NSLog(@"[LGAppDelegate] didFinishLaunchingWithOptions called");
+    [LGMarble prewarm];
 
     // UI tests pass this flag so every run starts from a clean slate.
     if ([[NSProcessInfo processInfo].arguments containsObject:@"--uitest-reset"]) {
         NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
         [defaults removeObjectForKey:@"LGFavoriteWordIDs"];
         [defaults removeObjectForKey:@"LGSavedSentences"];
+        [defaults removeObjectForKey:@"LGTranslationEntries"];
         [defaults removeObjectForKey:@"LGSelectedTheme"];
         [defaults setObject:@"en" forKey:@"LGBaseLanguage"];
     }
