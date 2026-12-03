@@ -8,6 +8,7 @@
 #import "LGSentence.h"
 #import "LGSentenceEditModalViewController.h"
 #import "LGTranslateModalViewController.h"
+#import "LGFavoritesViewController.h"
 #import <AVFoundation/AVFoundation.h>
 
 
@@ -21,6 +22,8 @@ static NSString *const LGSavedSentenceCellID = @"LGSavedSentenceCell";
 @property (nonatomic, copy) NSArray<LGSentence *> *savedSentences;
 @property (nonatomic, strong) UITableView *tableView;
 @property (nonatomic, strong) UIButton *translateButton;
+@property (nonatomic, strong) UIButton *favoritesButton;
+@property (nonatomic, strong) UIStackView *actionBar;
 @end
 
 @implementation LGSentenceBuilderViewController
@@ -32,11 +35,11 @@ static NSString *const LGSavedSentenceCellID = @"LGSavedSentenceCell";
             @"fr" : @"Phrases enregistrées", @"yue" : @"已儲句子",
         },
         @"emptyState" : @{
-            @"en" : @"Translate a phrase, then save it here.",
-            @"es" : @"Traduce una frase y guárdala aquí.",
-            @"it" : @"Traduci una frase e salvala qui.",
-            @"fr" : @"Traduis une phrase, puis garde-la ici.",
-            @"yue" : @"翻譯一句，再儲落呢度。",
+            @"en" : @"Translate, or build from your favorites.",
+            @"es" : @"Traduce o crea con tus favoritos.",
+            @"it" : @"Traduci o crea con i preferiti.",
+            @"fr" : @"Traduis ou compose avec tes favoris.",
+            @"yue" : @"翻譯，或者用最愛字嚟組句子。",
         },
         @"flushTitle" : @{
             @"en" : @"Flush all data?",
@@ -78,28 +81,33 @@ static NSString *const LGSavedSentenceCellID = @"LGSavedSentenceCell";
            forCellReuseIdentifier:LGSavedSentenceCellID];
     [self.view addSubview:self.tableView];
 
-    // Translate lives in a labeled bar at the bottom, so it never replaces the back button.
-    self.translateButton = [UIButton buttonWithType:UIButtonTypeSystem];
-    [self.translateButton setTitle:@"Translate a phrase" forState:UIControlStateNormal];
-    [self.translateButton setImage:[UIImage systemImageNamed:@"translate"] forState:UIControlStateNormal];
-    self.translateButton.titleLabel.font = [UIFont systemFontOfSize:17 weight:UIFontWeightSemibold];
-    self.translateButton.accessibilityIdentifier = @"sentence.translate";
-    self.translateButton.translatesAutoresizingMaskIntoConstraints = NO;
-    [self.translateButton addTarget:self
-                             action:@selector(showTranslateModal)
-                   forControlEvents:UIControlEventTouchUpInside];
-    [self.view addSubview:self.translateButton];
+    // Favorites and Translate live in a labeled bar at the bottom, so neither
+    // ever replaces the back button.
+    self.favoritesButton = [self barButtonWithTitle:@"Favorites"
+                                             symbol:@"star.fill"
+                                         identifier:@"sentence.favorites"
+                                             action:@selector(showFavorites)];
+    self.translateButton = [self barButtonWithTitle:@"Translate"
+                                             symbol:@"translate"
+                                         identifier:@"sentence.translate"
+                                             action:@selector(showTranslateModal)];
+    self.actionBar = [[UIStackView alloc] initWithArrangedSubviews:@[ self.favoritesButton, self.translateButton ]];
+    self.actionBar.axis = UILayoutConstraintAxisHorizontal;
+    self.actionBar.distribution = UIStackViewDistributionFillEqually;
+    self.actionBar.spacing = 12;
+    self.actionBar.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.view addSubview:self.actionBar];
 
     UILayoutGuide *safe = self.view.safeAreaLayoutGuide;
     [NSLayoutConstraint activateConstraints:@[
         [self.tableView.topAnchor constraintEqualToAnchor:safe.topAnchor],
         [self.tableView.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor],
         [self.tableView.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor],
-        [self.tableView.bottomAnchor constraintEqualToAnchor:self.translateButton.topAnchor],
-        [self.translateButton.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:16],
-        [self.translateButton.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-16],
-        [self.translateButton.bottomAnchor constraintEqualToAnchor:safe.bottomAnchor constant:-8],
-        [self.translateButton.heightAnchor constraintEqualToConstant:48],
+        [self.tableView.bottomAnchor constraintEqualToAnchor:self.actionBar.topAnchor],
+        [self.actionBar.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:16],
+        [self.actionBar.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-16],
+        [self.actionBar.bottomAnchor constraintEqualToAnchor:safe.bottomAnchor constant:-8],
+        [self.actionBar.heightAnchor constraintEqualToConstant:48],
     ]];
 
     UIBarButtonItem *deleteButton =
@@ -123,6 +131,24 @@ static NSString *const LGSavedSentenceCellID = @"LGSavedSentenceCell";
                selector:@selector(applyTheme)
                    name:LGThemeDidChangeNotification
                  object:nil];
+}
+
+- (UIButton *)barButtonWithTitle:(NSString *)title
+                         symbol:(NSString *)symbol
+                     identifier:(NSString *)identifier
+                         action:(SEL)action {
+    UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem];
+    [button setTitle:title forState:UIControlStateNormal];
+    [button setImage:[UIImage systemImageNamed:symbol] forState:UIControlStateNormal];
+    button.titleLabel.font = [UIFont systemFontOfSize:17 weight:UIFontWeightSemibold];
+    button.accessibilityIdentifier = identifier;
+    [button addTarget:self action:action forControlEvents:UIControlEventTouchUpInside];
+    return button;
+}
+
+- (void)showFavorites {
+    [self.navigationController pushViewController:[[LGFavoritesViewController alloc] init]
+                                         animated:YES];
 }
 
 - (void)sentencesDidChange {
@@ -253,6 +279,7 @@ static NSString *const LGSavedSentenceCellID = @"LGSavedSentenceCell";
     self.view.backgroundColor = theme.backgroundColor;
     self.tableView.backgroundColor = theme.backgroundColor;
     self.translateButton.tintColor = theme.accentColor;
+    self.favoritesButton.tintColor = theme.accentColor;
     self.tableView.separatorColor = theme.separatorColor;
     [self.tableView reloadData];
 }

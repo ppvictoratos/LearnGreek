@@ -75,6 +75,12 @@ static const CGFloat LGGridSpacing = 10;
     [self.collectionView registerClass:[LGCategoryCell class]
             forCellWithReuseIdentifier:[LGCategoryCell reuseIdentifier]];
 
+    // Hold a tile to hear its Greek name.
+    UILongPressGestureRecognizer *nameHold =
+        [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(tileHeld:)];
+    nameHold.minimumPressDuration = 0.4;
+    [self.collectionView addGestureRecognizer:nameHold];
+
     self.collectionView.translatesAutoresizingMaskIntoConstraints = NO;
     [self.view addSubview:self.collectionView];
     [NSLayoutConstraint activateConstraints:@[
@@ -297,6 +303,30 @@ static const CGFloat LGGridSpacing = 10;
     LGSentenceDetailViewController *detail =
         [[LGSentenceDetailViewController alloc] initWithSentence:sentence];
     [self presentViewController:detail animated:YES completion:nil];
+}
+
+#pragma mark - Speaking tile names
+
+/// The Greek name shown on a tile, which is also what is spoken when it is held.
+- (NSString *)spokenNameForTileAtIndex:(NSInteger)index {
+    if (index == LGTileThemeToggle) return @"Θέμα";
+    if (index == LGTileSentences) return @"Προτάσεις";
+    if (index == LGTileHelp) return @"Βοήθεια";
+    NSInteger categoryIndex = index - LGFixedTileCount;
+    NSArray<LGCategory *> *categories = LGDataStore.sharedStore.categories;
+    if (categoryIndex < 0 || categoryIndex >= (NSInteger)categories.count) return nil;
+    return categories[(NSUInteger)categoryIndex].nameGreek;
+}
+
+- (void)tileHeld:(UILongPressGestureRecognizer *)gesture {
+    if (gesture.state != UIGestureRecognizerStateBegan) return;
+    NSIndexPath *indexPath = [self.collectionView indexPathForItemAtPoint:
+                              [gesture locationInView:self.collectionView]];
+    if (!indexPath) return;
+    NSString *name = [self spokenNameForTileAtIndex:indexPath.item];
+    if (name.length > 0) {
+        [LGSpeechService.sharedService speakText:name];
+    }
 }
 
 #pragma mark - UICollectionViewDataSource

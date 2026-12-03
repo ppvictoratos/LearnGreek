@@ -1,5 +1,7 @@
 #import <XCTest/XCTest.h>
 #import "LGFunctionalHelpers.h"
+#import "LGCategory.h"
+#import "LGDataStore.h"
 #import "LGHomeViewController.h"
 
 static NSString *const LGTestTitle = @"Ελληνικά";
@@ -76,6 +78,35 @@ static NSString *const LGTestTitle = @"Ελληνικά";
     XCTAssertTrue([title isKindOfClass:[UILabel class]]);
     XCTAssertEqualObjects(title.text, LGTestTitle);
     XCTAssertEqual(title.gestureRecognizers.count, 1u);
+}
+
+#pragma mark - Hold a tile to hear its name
+
+- (void)testHoldingAFixedTileSpeaksItsGreekTitle {
+    SEL sel = NSSelectorFromString(@"spokenNameForTileAtIndex:");
+    XCTAssertTrue([self.home respondsToSelector:sel]);
+    NSString *(*call)(id, SEL, NSInteger) = (void *)[self.home methodForSelector:sel];
+    XCTAssertEqualObjects(call(self.home, sel, 0), @"Προτάσεις");
+    XCTAssertEqualObjects(call(self.home, sel, 1), @"Θέμα");
+    XCTAssertEqualObjects(call(self.home, sel, 2), @"Βοήθεια");
+}
+
+- (void)testHoldingACategoryTileSpeaksItsGreekName {
+    SEL sel = NSSelectorFromString(@"spokenNameForTileAtIndex:");
+    NSString *(*call)(id, SEL, NSInteger) = (void *)[self.home methodForSelector:sel];
+    NSArray<LGCategory *> *categories = LGDataStore.sharedStore.categories;
+    for (NSUInteger i = 0; i < categories.count; i++) {
+        XCTAssertEqualObjects(call(self.home, sel, (NSInteger)i + 3), categories[i].nameGreek);
+    }
+    XCTAssertNil(call(self.home, sel, (NSInteger)categories.count + 3));
+}
+
+- (void)testGridHasALongPressRecognizerForSpeakingNames {
+    BOOL found = NO;
+    for (UIGestureRecognizer *g in [self grid].gestureRecognizers) {
+        if ([g isKindOfClass:[UILongPressGestureRecognizer class]]) found = YES;
+    }
+    XCTAssertTrue(found);
 }
 
 @end

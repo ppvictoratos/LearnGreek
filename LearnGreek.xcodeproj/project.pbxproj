@@ -16,6 +16,7 @@
 		49C31F3BE4396C5B9C3BAA04 /* LGSentenceBuilderCopyTests.m in Sources */ = {isa = PBXBuildFile; fileRef = 5863591ABE5876BB19369589 /* LGSentenceBuilderCopyTests.m */; };
 		4C0913 /* LGAppleTranslatorTests.m in Sources */ = {isa = PBXBuildFile; fileRef = 4C0912 /* LGAppleTranslatorTests.m */; };
 		4C0911 /* LGSentencesScreenTests.m in Sources */ = {isa = PBXBuildFile; fileRef = 4C0910 /* LGSentencesScreenTests.m */; };
+		4C0931 /* LGFavoritesTests.m in Sources */ = {isa = PBXBuildFile; fileRef = 4C0930 /* LGFavoritesTests.m */; };
 		4C0001 /* LGAppDelegate.m in Sources */ = {isa = PBXBuildFile; fileRef = 4C0002 /* LGAppDelegate.m */; };
 		4C0003 /* LGSceneDelegate.m in Sources */ = {isa = PBXBuildFile; fileRef = 4C0004 /* LGSceneDelegate.m */; };
 		4C0005 /* LGHomeViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = 4C0006 /* LGHomeViewController.m */; };
@@ -43,6 +44,7 @@
 		4C0204 /* LGPhrasesViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = 4C0203 /* LGPhrasesViewController.m */; };
 		4C0208 /* LGTranslationService.m in Sources */ = {isa = PBXBuildFile; fileRef = 4C0207 /* LGTranslationService.m */; };
 		4C0901 /* LGAppleTranslator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C0900 /* LGAppleTranslator.swift */; };
+		4C0921 /* LGFavoritesViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = 4C0920 /* LGFavoritesViewController.m */; };
 		4C020B /* LGTranslateModalViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = 4C020A /* LGTranslateModalViewController.m */; };
 		62EB57D575A238A5252FE839 /* LGLanguageManagerTests.m in Sources */ = {isa = PBXBuildFile; fileRef = 0B61882696B4E644E7FD090C /* LGLanguageManagerTests.m */; };
 		892AF9113EB204F003CCD78D /* LGThemeManagerTests.m in Sources */ = {isa = PBXBuildFile; fileRef = 9BA8B71AA355F15BF4A7C0F5 /* LGThemeManagerTests.m */; };
@@ -105,12 +107,15 @@
 		4C0206 /* LGTranslationService.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = LGTranslationService.h; sourceTree = SOURCE_ROOT; };
 		4C0207 /* LGTranslationService.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = LGTranslationService.m; sourceTree = SOURCE_ROOT; };
 		4C0900 /* LGAppleTranslator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LGAppleTranslator.swift; sourceTree = SOURCE_ROOT; };
+		4C0920 /* LGFavoritesViewController.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = LGFavoritesViewController.m; sourceTree = SOURCE_ROOT; };
+		4C0922 /* LGFavoritesViewController.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = LGFavoritesViewController.h; sourceTree = SOURCE_ROOT; };
 		4C0209 /* LGTranslateModalViewController.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = LGTranslateModalViewController.h; sourceTree = SOURCE_ROOT; };
 		4C020A /* LGTranslateModalViewController.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = LGTranslateModalViewController.m; sourceTree = SOURCE_ROOT; };
 		532CA685F6C358C04CEC7066 /* LGPerformanceBudgetTests.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = LGPerformanceBudgetTests.m; sourceTree = "<group>"; };
 		5863591ABE5876BB19369589 /* LGSentenceBuilderCopyTests.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = LGSentenceBuilderCopyTests.m; sourceTree = "<group>"; };
 		4C0912 /* LGAppleTranslatorTests.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = LearnGreekTests/LGAppleTranslatorTests.m; sourceTree = SOURCE_ROOT; };
 		4C0910 /* LGSentencesScreenTests.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = LearnGreekTests/LGSentencesScreenTests.m; sourceTree = SOURCE_ROOT; };
+		4C0930 /* LGFavoritesTests.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = LearnGreekTests/LGFavoritesTests.m; sourceTree = SOURCE_ROOT; };
 		6ECCCD8975A3AF63C00926D4 /* LGHelpScreenTests.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = LGHelpScreenTests.m; sourceTree = "<group>"; };
 		787248172E9A9104736A11FC /* LGWordListRefreshTests.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = LGWordListRefreshTests.m; sourceTree = "<group>"; };
 		82B20963EC8C3A83F07EAD57 /* LGDataStoreTests.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = LGDataStoreTests.m; sourceTree = "<group>"; };
@@ -175,6 +180,8 @@
 				4C0206 /* LGTranslationService.h */,
 				4C0207 /* LGTranslationService.m */,
 				4C0900 /* LGAppleTranslator.swift */,
+				4C0920 /* LGFavoritesViewController.m */,
+				4C0922 /* LGFavoritesViewController.h */,
 				4C0209 /* LGTranslateModalViewController.h */,
 				4C020A /* LGTranslateModalViewController.m */,
 				4C0014 /* LGThemeManager.m */,
@@ -228,6 +235,7 @@
 				5863591ABE5876BB19369589 /* LGSentenceBuilderCopyTests.m */,
 				4C0912 /* LGAppleTranslatorTests.m */,
 				4C0910 /* LGSentencesScreenTests.m */,
+				4C0930 /* LGFavoritesTests.m */,
 				9BA8B71AA355F15BF4A7C0F5 /* LGThemeManagerTests.m */,
 				2C34F8D98140E71349515CEA /* LGWordCellTests.m */,
 				787248172E9A9104736A11FC /* LGWordListRefreshTests.m */,
@@ -359,6 +367,7 @@
 				49C31F3BE4396C5B9C3BAA04 /* LGSentenceBuilderCopyTests.m in Sources */,
 				4C0913 /* LGAppleTranslatorTests.m in Sources */,
 				4C0911 /* LGSentencesScreenTests.m in Sources */,
+				4C0931 /* LGFavoritesTests.m in Sources */,
 				892AF9113EB204F003CCD78D /* LGThemeManagerTests.m in Sources */,
 				C89219CD9A7CAF1CE823A0EE /* LGWordCellTests.m in Sources */,
 				38106A9BFD30E358763D0F87 /* LGWordListRefreshTests.m in Sources */,
@@ -379,6 +388,7 @@
 				4C0204 /* LGPhrasesViewController.m in Sources */,
 				4C0208 /* LGTranslationService.m in Sources */,
 				4C0901 /* LGAppleTranslator.swift in Sources */,
+				4C0921 /* LGFavoritesViewController.m in Sources */,
 				4C020B /* LGTranslateModalViewController.m in Sources */,
 				4C000B /* LGSentenceBuilderViewController.m in Sources */,
 				4C000D /* LGSentenceEditModalViewController.m in Sources */,

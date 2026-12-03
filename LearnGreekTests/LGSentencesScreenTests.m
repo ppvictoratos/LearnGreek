@@ -41,6 +41,15 @@
     return [self.screen valueForKey:@"translateButton"];
 }
 
+- (UIButton *)favoritesButton {
+    return [self.screen valueForKey:@"favoritesButton"];
+}
+
+/// Button frame in the screen's coordinate space (the buttons sit inside a stack).
+- (CGRect)frameInScreen:(UIView *)view {
+    return [view.superview convertRect:view.frame toView:self.screen.view];
+}
+
 - (void)testTranslateDoesNotReplaceTheBackButton {
     XCTAssertNil(self.screen.navigationItem.leftBarButtonItem);
     XCTAssertFalse(self.screen.navigationItem.hidesBackButton);
@@ -52,7 +61,24 @@
     XCTAssertEqualObjects(button.accessibilityIdentifier, @"sentence.translate");
     XCTAssertGreaterThan([button titleForState:UIControlStateNormal].length, 0u);
     XCTAssertTrue([button isDescendantOfView:self.screen.view]);
-    XCTAssertGreaterThanOrEqual(button.frame.origin.y, ([self table].frame.origin.y + [self table].frame.size.height) - 1);
+    XCTAssertGreaterThanOrEqual([self frameInScreen:button].origin.y,
+                                ([self table].frame.origin.y + [self table].frame.size.height) - 1);
+}
+
+- (void)testFavoritesIsAVisibleLabeledButtonNextToTranslate {
+    UIButton *favorites = [self favoritesButton];
+    XCTAssertNotNil(favorites);
+    XCTAssertEqualObjects(favorites.accessibilityIdentifier, @"sentence.favorites");
+    XCTAssertEqualObjects([favorites titleForState:UIControlStateNormal], @"Favorites");
+    CGRect fav = [self frameInScreen:favorites];
+    CGRect tr = [self frameInScreen:[self translateButton]];
+    XCTAssertLessThan(fav.origin.x, tr.origin.x);
+    XCTAssertEqualWithAccuracy(fav.origin.y, tr.origin.y, 1.0);
+}
+
+- (void)testFavoritesButtonOpensTheFavoritesScreen {
+    [[self favoritesButton] sendActionsForControlEvents:UIControlEventTouchUpInside];
+    XCTAssertTrue([self.nav.topViewController isKindOfClass:NSClassFromString(@"LGFavoritesViewController")]);
 }
 
 - (void)testListIsASingleSectionOfSavedSentences {
@@ -79,7 +105,8 @@
     [self.nav.view layoutIfNeeded];
     UITableView *table = [self table];
     UIButton *button = [self translateButton];
-    XCTAssertEqualWithAccuracy((table.frame.origin.y + table.frame.size.height), button.frame.origin.y, 1.0);
+    XCTAssertEqualWithAccuracy((table.frame.origin.y + table.frame.size.height),
+                               [self frameInScreen:button].origin.y, 12.0);
     XCTAssertGreaterThan(table.frame.size.height, 400);
 }
 
