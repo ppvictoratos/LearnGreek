@@ -17,7 +17,7 @@
 		4C0913 /* LGAppleTranslatorTests.m in Sources */ = {isa = PBXBuildFile; fileRef = 4C0912 /* LGAppleTranslatorTests.m */; };
 		4C0911 /* LGSentencesScreenTests.m in Sources */ = {isa = PBXBuildFile; fileRef = 4C0910 /* LGSentencesScreenTests.m */; };
 		4C0931 /* LGFavoritesTests.m in Sources */ = {isa = PBXBuildFile; fileRef = 4C0930 /* LGFavoritesTests.m */; };
-		4C0951 /* LGFlushAnimatorTests.m in Sources */ = {isa = PBXBuildFile; fileRef = 4C0950 /* LGFlushAnimatorTests.m */; };
+		4C0965 /* LGWaterFlushTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C0964 /* LGWaterFlushTests.swift */; };
 		4C0001 /* LGAppDelegate.m in Sources */ = {isa = PBXBuildFile; fileRef = 4C0002 /* LGAppDelegate.m */; };
 		4C0003 /* LGSceneDelegate.m in Sources */ = {isa = PBXBuildFile; fileRef = 4C0004 /* LGSceneDelegate.m */; };
 		4C0005 /* LGHomeViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = 4C0006 /* LGHomeViewController.m */; };
@@ -46,7 +46,8 @@
 		4C0208 /* LGTranslationService.m in Sources */ = {isa = PBXBuildFile; fileRef = 4C0207 /* LGTranslationService.m */; };
 		4C0901 /* LGAppleTranslator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C0900 /* LGAppleTranslator.swift */; };
 		4C0921 /* LGFavoritesViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = 4C0920 /* LGFavoritesViewController.m */; };
-		4C0941 /* LGFlushAnimator.m in Sources */ = {isa = PBXBuildFile; fileRef = 4C0940 /* LGFlushAnimator.m */; };
+		4C0961 /* LGWaterMath.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C0960 /* LGWaterMath.swift */; };
+		4C0963 /* LGFlushAnimator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C0962 /* LGFlushAnimator.swift */; };
 		4C020B /* LGTranslateModalViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = 4C020A /* LGTranslateModalViewController.m */; };
 		62EB57D575A238A5252FE839 /* LGLanguageManagerTests.m in Sources */ = {isa = PBXBuildFile; fileRef = 0B61882696B4E644E7FD090C /* LGLanguageManagerTests.m */; };
 		892AF9113EB204F003CCD78D /* LGThemeManagerTests.m in Sources */ = {isa = PBXBuildFile; fileRef = 9BA8B71AA355F15BF4A7C0F5 /* LGThemeManagerTests.m */; };
@@ -110,8 +111,8 @@
 		4C0207 /* LGTranslationService.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = LGTranslationService.m; sourceTree = SOURCE_ROOT; };
 		4C0900 /* LGAppleTranslator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LGAppleTranslator.swift; sourceTree = SOURCE_ROOT; };
 		4C0920 /* LGFavoritesViewController.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = LGFavoritesViewController.m; sourceTree = SOURCE_ROOT; };
-		4C0940 /* LGFlushAnimator.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = LGFlushAnimator.m; sourceTree = SOURCE_ROOT; };
-		4C0942 /* LGFlushAnimator.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = LGFlushAnimator.h; sourceTree = SOURCE_ROOT; };
+		4C0960 /* LGWaterMath.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LGWaterMath.swift; sourceTree = SOURCE_ROOT; };
+		4C0962 /* LGFlushAnimator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LGFlushAnimator.swift; sourceTree = SOURCE_ROOT; };
 		4C0922 /* LGFavoritesViewController.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = LGFavoritesViewController.h; sourceTree = SOURCE_ROOT; };
 		4C0209 /* LGTranslateModalViewController.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = LGTranslateModalViewController.h; sourceTree = SOURCE_ROOT; };
 		4C020A /* LGTranslateModalViewController.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = LGTranslateModalViewController.m; sourceTree = SOURCE_ROOT; };
@@ -120,7 +121,7 @@
 		4C0912 /* LGAppleTranslatorTests.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = LearnGreekTests/LGAppleTranslatorTests.m; sourceTree = SOURCE_ROOT; };
 		4C0910 /* LGSentencesScreenTests.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = LearnGreekTests/LGSentencesScreenTests.m; sourceTree = SOURCE_ROOT; };
 		4C0930 /* LGFavoritesTests.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = LearnGreekTests/LGFavoritesTests.m; sourceTree = SOURCE_ROOT; };
-		4C0950 /* LGFlushAnimatorTests.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = LearnGreekTests/LGFlushAnimatorTests.m; sourceTree = SOURCE_ROOT; };
+		4C0964 /* LGWaterFlushTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LearnGreekTests/LGWaterFlushTests.swift; sourceTree = SOURCE_ROOT; };
 		6ECCCD8975A3AF63C00926D4 /* LGHelpScreenTests.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = LGHelpScreenTests.m; sourceTree = "<group>"; };
 		787248172E9A9104736A11FC /* LGWordListRefreshTests.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = LGWordListRefreshTests.m; sourceTree = "<group>"; };
 		82B20963EC8C3A83F07EAD57 /* LGDataStoreTests.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = LGDataStoreTests.m; sourceTree = "<group>"; };
@@ -186,8 +187,8 @@
 				4C0207 /* LGTranslationService.m */,
 				4C0900 /* LGAppleTranslator.swift */,
 				4C0920 /* LGFavoritesViewController.m */,
-				4C0940 /* LGFlushAnimator.m */,
-				4C0942 /* LGFlushAnimator.h */,
+				4C0960 /* LGWaterMath.swift */,
+				4C0962 /* LGFlushAnimator.swift */,
 				4C0922 /* LGFavoritesViewController.h */,
 				4C0209 /* LGTranslateModalViewController.h */,
 				4C020A /* LGTranslateModalViewController.m */,
@@ -243,7 +244,7 @@
 				4C0912 /* LGAppleTranslatorTests.m */,
 				4C0910 /* LGSentencesScreenTests.m */,
 				4C0930 /* LGFavoritesTests.m */,
-				4C0950 /* LGFlushAnimatorTests.m */,
+				4C0964 /* LGWaterFlushTests.swift */,
 				9BA8B71AA355F15BF4A7C0F5 /* LGThemeManagerTests.m */,
 				2C34F8D98140E71349515CEA /* LGWordCellTests.m */,
 				787248172E9A9104736A11FC /* LGWordListRefreshTests.m */,
@@ -376,7 +377,7 @@
 				4C0913 /* LGAppleTranslatorTests.m in Sources */,
 				4C0911 /* LGSentencesScreenTests.m in Sources */,
 				4C0931 /* LGFavoritesTests.m in Sources */,
-				4C0951 /* LGFlushAnimatorTests.m in Sources */,
+				4C0965 /* LGWaterFlushTests.swift in Sources */,
 				892AF9113EB204F003CCD78D /* LGThemeManagerTests.m in Sources */,
 				C89219CD9A7CAF1CE823A0EE /* LGWordCellTests.m in Sources */,
 				38106A9BFD30E358763D0F87 /* LGWordListRefreshTests.m in Sources */,
@@ -398,7 +399,8 @@
 				4C0208 /* LGTranslationService.m in Sources */,
 				4C0901 /* LGAppleTranslator.swift in Sources */,
 				4C0921 /* LGFavoritesViewController.m in Sources */,
-				4C0941 /* LGFlushAnimator.m in Sources */,
+				4C0961 /* LGWaterMath.swift in Sources */,
+				4C0963 /* LGFlushAnimator.swift in Sources */,
 				4C020B /* LGTranslateModalViewController.m in Sources */,
 				4C000B /* LGSentenceBuilderViewController.m in Sources */,
 				4C000D /* LGSentenceEditModalViewController.m in Sources */,
@@ -448,6 +450,8 @@
 				ONLY_ACTIVE_ARCH = YES;
 				PRODUCT_BUNDLE_IDENTIFIER = com.portokali.LearnGreek;
 				PRODUCT_NAME = LearnGreek;
+				ENABLE_TESTABILITY = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
 				SWIFT_VERSION = 5.0;
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				SDKROOT = iphoneos;
@@ -511,6 +515,7 @@
 					AVFoundation,
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.portokali.LearnGreekTests;
+				SWIFT_VERSION = 5.0;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
 				SWIFT_OPTIMIZATION_LEVEL = "";
@@ -537,6 +542,7 @@
 					AVFoundation,
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.portokali.LearnGreekTests;
+				SWIFT_VERSION = 5.0;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
 				SWIFT_OPTIMIZATION_LEVEL = "";

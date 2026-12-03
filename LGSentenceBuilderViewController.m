@@ -9,7 +9,7 @@
 #import "LGSentenceEditModalViewController.h"
 #import "LGTranslateModalViewController.h"
 #import "LGFavoritesViewController.h"
-#import "LGFlushAnimator.h"
+#import "LearnGreek-Swift.h"
 #import <AVFoundation/AVFoundation.h>
 
 
