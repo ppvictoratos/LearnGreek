@@ -3,6 +3,7 @@
 #import "LGPhraseCell.h"
 #import "LGTranslateViewController.h"
 #import "LGTranslationEntry.h"
+#import "LGTranslationService.h"
 
 /// The Translate screen: type, translate, and the result drops into a list
 /// where it can be starred or deleted.
@@ -102,6 +103,29 @@
 
 - (void)testListBackgroundIsClearSoTheMarbleShowsThrough {
     XCTAssertEqualObjects([self table].backgroundColor, [UIColor clearColor]);
+}
+
+- (NSString *)pick:(NSString *)query headline:(NSString *)headline matches:(NSArray *)matches {
+    return [LGTranslationService bestGreekTranslationFromResponse:@{
+        @"responseData" : @{ @"translatedText" : headline }, @"matches" : matches } query:query];
+}
+
+- (void)testMachineTranslationBeatsTheBadCrowdSourcedHeadline {
+    NSArray *matches = @[
+        @{ @"created-by" : @"MateCat", @"segment" : @"Hello my love", @"translation" : @"Καλά Χριστούγεννα!" },
+        @{ @"created-by" : @"MT!", @"segment" : @"hello my love", @"translation" : @"Γεια σου, αγάπη μου" },
+    ];
+    XCTAssertEqualObjects(([self pick:@"hello my love" headline:@"Καλά Χριστούγεννα!" matches:matches]),
+                          @"Γεια σου, αγάπη μου");
+}
+
+- (void)testLatinLetterAnswersAreRejected {
+    NSArray *matches = @[
+        @{ @"created-by" : @"Public Web", @"segment" : @"i love you", @"translation" : @"s'apago" },
+        @{ @"created-by" : @"Public_Corpora", @"segment" : @"i love you.", @"translation" : @"Σ' αγαπώ." },
+    ];
+    XCTAssertEqualObjects(([self pick:@"i love you" headline:@"s'apago" matches:matches]), @"Σ' αγαπώ.");
+    XCTAssertNil(([self pick:@"i love you" headline:@"s'apago" matches:@[]]));
 }
 
 - (void)testBackButtonIsNotReplaced {

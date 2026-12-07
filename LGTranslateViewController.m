@@ -6,7 +6,6 @@
 #import "LGThemeManager.h"
 #import "LGTranslationEntry.h"
 #import "LGTranslationService.h"
-#import "LearnGreek-Swift.h"
 
 @interface LGTranslateViewController () <UITextFieldDelegate, UITableViewDataSource, UITableViewDelegate,
                                          LGPhraseCellDelegate>
@@ -16,7 +15,6 @@
 @property (nonatomic, strong) UILabel *statusLabel;
 @property (nonatomic, strong) UITableView *tableView;
 @property (nonatomic, copy) NSArray<LGTranslationEntry *> *entries;
-@property (nonatomic, strong) id appleTranslator; // LGAppleTranslator on iOS 18+
 @end
 
 @implementation LGTranslateViewController
@@ -31,11 +29,11 @@
             @"yue" : @"翻譯一個字或一句，再撳星儲起心愛嘅。",
         },
         @"failed" : @{
-            @"en" : @"Couldn't translate. If Greek is still downloading, try again in a moment.",
-            @"es" : @"No se pudo traducir. Si el griego aún se descarga, inténtalo de nuevo en un momento.",
-            @"it" : @"Impossibile tradurre. Se il greco si sta ancora scaricando, riprova tra poco.",
-            @"fr" : @"Traduction impossible. Si le grec se télécharge encore, réessaie dans un instant.",
-            @"yue" : @"翻譯唔到。如果希臘文仲喺度下載，請稍後再試。",
+            @"en" : @"Couldn't translate. Check your connection and try again.",
+            @"es" : @"No se pudo traducir. Revisa tu conexión e inténtalo de nuevo.",
+            @"it" : @"Impossibile tradurre. Controlla la connessione e riprova.",
+            @"fr" : @"Traduction impossible. Vérifie ta connexion et réessaie.",
+            @"yue" : @"翻譯唔到。請檢查網絡再試。",
         },
     };
 }
@@ -110,12 +108,6 @@
     NSNotificationCenter *center = [NSNotificationCenter defaultCenter];
     [center addObserver:self selector:@selector(reloadData) name:LGTranslationsDidChangeNotification object:nil];
     [center addObserver:self selector:@selector(applyTheme) name:LGThemeDidChangeNotification object:nil];
-
-    if (@available(iOS 18.0, *)) {
-        LGAppleTranslator *translator = [[LGAppleTranslator alloc] init];
-        [translator attachToViewController:self];
-        self.appleTranslator = translator;
-    }
 
     [self reloadData];
     [self applyTheme];
@@ -201,14 +193,8 @@
         }
     };
 
-    if (@available(iOS 18.0, *)) {
-        [(LGAppleTranslator *)self.appleTranslator translatePhrase:phrase
-                                                        completion:^(NSString *translation, NSError *error) {
-            finish(translation, error);
-        }];
-    } else {
-        [[LGTranslationService sharedService] translatePhrase:phrase completion:finish];
-    }
+    // Apple's on-device Translation framework has no Greek (checked on iOS 27), so this goes online.
+    [[LGTranslationService sharedService] translatePhrase:phrase completion:finish];
 }
 
 - (BOOL)textFieldShouldReturn:(UITextField *)textField {

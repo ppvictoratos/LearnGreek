@@ -14,6 +14,9 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)translatePhrase:(NSString *)phrase
              completion:(void (^)(NSString *_Nullable translation, NSError *_Nullable error))completion;
 
+/// Picks the answer to show from a MyMemory response, or nil if none is Greek.
++ (nullable NSString *)bestGreekTranslationFromResponse:(NSDictionary *)json query:(NSString *)query;
+
 @end
 
 NS_ASSUME_NONNULL_END
